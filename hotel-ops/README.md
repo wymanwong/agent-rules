@@ -23,6 +23,9 @@ uvicorn hotelops_api.main:app --app-dir src --host 127.0.0.1 --port 8000
 
 Health check: `curl -s http://127.0.0.1:8000/health`
 
+Seed login (PR-02): `supervisor@example.com` / `password` (also `attendant@example.com` / `password`).
+Authenticate: `POST /api/security/authenticate` with JSON `{ "email", "password" }`.
+
 ## Web (no Docker)
 
 ```bash

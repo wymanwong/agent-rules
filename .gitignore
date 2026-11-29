@@ -4,3 +4,5 @@
 # Local agent / browser artifacts
 .playwright-mcp/
 /hotelops-pr01-shell.png
+/hotelops-pr02-login.png
+/hotelops-pr02-shell.png
