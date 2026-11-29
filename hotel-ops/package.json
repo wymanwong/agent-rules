@@ -1,0 +1,10 @@
+{
+  "name": "hotel-ops",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @hotelops/web dev",
+    "build:web": "pnpm --filter @hotelops/web build",
+    "typecheck": "pnpm --filter @hotelops/web typecheck && pnpm --filter @hotelops/domain typecheck"
+  }
+}

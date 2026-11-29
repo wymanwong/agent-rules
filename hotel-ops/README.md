@@ -1,0 +1,44 @@
+# HotelOps
+
+Original multi-tenant hotel operations SaaS. Not affiliated with FCS1.
+
+PR-01 ships the foundation scaffold: API health, web shell, domain stub, Compose services, and CI.
+
+## Prerequisites
+
+- Node 22+ and pnpm 9+
+- Python 3.12+ with `python3-venv`
+- Docker optional (Postgres, Redis, MinIO via `docker compose up -d`)
+
+## API (no Docker)
+
+```bash
+cd apps/api
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+uvicorn hotelops_api.main:app --app-dir src --host 127.0.0.1 --port 8000
+```
+
+Health check: `curl -s http://127.0.0.1:8000/health`
+
+## Web (no Docker)
+
+```bash
+pnpm install
+pnpm --filter @hotelops/web dev
+```
+
+Open the printed local URL. The root view shows `HotelOps`.
+
+```bash
+pnpm typecheck
+pnpm build:web
+```
+
+## Compose (when Docker is available)
+
+```bash
+docker compose up -d
+```
