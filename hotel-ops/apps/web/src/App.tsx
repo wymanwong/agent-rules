@@ -7,9 +7,22 @@ import {
   loadSession,
   switchProperty,
 } from "./auth";
+import {
+  CleaningOrders,
+  CreateCleaning,
+  RoomIndicator,
+  StatusConsole,
+} from "./cleaning";
 import { LocationMaster, RoomStatusMaster } from "./masters";
 
-type View = "home" | "locations" | "room-status";
+type View =
+  | "home"
+  | "locations"
+  | "room-status"
+  | "orders"
+  | "create-co"
+  | "status-console"
+  | "room-indicator";
 
 const shellStyle: CSSProperties = {
   minHeight: "100vh",
@@ -158,6 +171,10 @@ export function App() {
             {(
               [
                 ["home", "Home"],
+                ["orders", "Orders"],
+                ["create-co", "Create CO"],
+                ["status-console", "Console"],
+                ["room-indicator", "Indicator"],
                 ["locations", "Locations"],
                 ["room-status", "Room status"],
               ] as const
@@ -210,11 +227,17 @@ export function App() {
             <h1 style={{ fontFamily: "'IBM Plex Serif', Georgia, serif", fontSize: "2.5rem", margin: 0 }}>
               {propertyName || "…"}
             </h1>
-            <p style={{ opacity: 0.78 }}>Signed-in shell · open Locations or Room status</p>
+            <p style={{ opacity: 0.78 }}>Signed-in shell · run the daily cleaning loop</p>
             {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
           </div>
         </section>
       ) : null}
+      {view === "orders" ? <CleaningOrders session={session} /> : null}
+      {view === "create-co" ? (
+        <CreateCleaning session={session} onCreated={() => setView("orders")} />
+      ) : null}
+      {view === "status-console" ? <StatusConsole session={session} /> : null}
+      {view === "room-indicator" ? <RoomIndicator session={session} /> : null}
       {view === "locations" ? <LocationMaster session={session} /> : null}
       {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
     </main>
