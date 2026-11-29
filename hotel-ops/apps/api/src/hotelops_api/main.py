@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from hotelops_api.domain import PropertyId, Role
+from hotelops_api.locations import router as locations_router
 from hotelops_api.schemas import (
     AuthenticateRequest,
     AuthenticateResponse,
@@ -44,7 +45,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="HotelOps API", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="HotelOps API", version="0.3.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
@@ -52,6 +53,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(locations_router)
 
 
 @app.get("/health")

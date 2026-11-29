@@ -26,6 +26,11 @@ Health check: `curl -s http://127.0.0.1:8000/health`
 Seed login (PR-02): `supervisor@example.com` / `password` (also `attendant@example.com` / `password`).
 Authenticate: `POST /api/security/authenticate` with JSON `{ "email", "password" }`.
 
+PR-03 masters (auth required):
+- `GET /api/locations` / `GET /api/locations/tree` / `POST /api/locations`
+- `GET /api/room-status` / `PATCH /api/room-status/{code}`
+Harbour Tower seeds 220 rooms. Room status has the 9 codes (OC/OD/OI/VC/VD/VI/OO/OS/PU).
+
 ## Web (no Docker)
 
 ```bash

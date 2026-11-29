@@ -7,6 +7,9 @@ import {
   loadSession,
   switchProperty,
 } from "./auth";
+import { LocationMaster, RoomStatusMaster } from "./masters";
+
+type View = "home" | "locations" | "room-status";
 
 const shellStyle: CSSProperties = {
   minHeight: "100vh",
@@ -19,6 +22,7 @@ const shellStyle: CSSProperties = {
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
   const [propertyName, setPropertyName] = useState<string>("");
+  const [view, setView] = useState<View>("home");
   const [email, setEmail] = useState("supervisor@example.com");
   const [password, setPassword] = useState("password");
   const [error, setError] = useState<string | null>(null);
@@ -149,7 +153,29 @@ export function App() {
             {session.user.display_name} · {session.user.role}
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+          <nav style={{ display: "flex", gap: "0.4rem" }}>
+            {(
+              [
+                ["home", "Home"],
+                ["locations", "Locations"],
+                ["room-status", "Room status"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setView(id)}
+                style={{
+                  ...buttonStyle,
+                  background: view === id ? "#f2f7f5" : "transparent",
+                  color: view === id ? "#10241f" : "#f2f7f5",
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
           <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             Property
             <select
@@ -171,21 +197,26 @@ export function App() {
             onClick={() => {
               clearSession();
               setSession(null);
+              setView("home");
             }}
           >
             Sign out
           </button>
         </div>
       </header>
-      <section style={{ display: "grid", placeItems: "center", minHeight: "70vh" }}>
-        <div style={{ textAlign: "center" }}>
-          <h1 style={{ fontFamily: "'IBM Plex Serif', Georgia, serif", fontSize: "2.5rem", margin: 0 }}>
-            {propertyName || "…"}
-          </h1>
-          <p style={{ opacity: 0.78 }}>Signed-in shell · property context active</p>
-          {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
-        </div>
-      </section>
+      {view === "home" ? (
+        <section style={{ display: "grid", placeItems: "center", minHeight: "70vh" }}>
+          <div style={{ textAlign: "center" }}>
+            <h1 style={{ fontFamily: "'IBM Plex Serif', Georgia, serif", fontSize: "2.5rem", margin: 0 }}>
+              {propertyName || "…"}
+            </h1>
+            <p style={{ opacity: 0.78 }}>Signed-in shell · open Locations or Room status</p>
+            {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+          </div>
+        </section>
+      ) : null}
+      {view === "locations" ? <LocationMaster session={session} /> : null}
+      {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
     </main>
   );
 }
