@@ -1,2 +1,6 @@
 # macOS
 .DS_Store
+
+# Local agent / browser artifacts
+.playwright-mcp/
+/hotelops-pr01-shell.png
