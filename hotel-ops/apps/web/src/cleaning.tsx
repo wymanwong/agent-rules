@@ -17,6 +17,7 @@ import {
   fetchLocations,
   fetchRoomIndicator,
   fetchStatusConsole,
+  setStayStatus,
 } from "./api";
 
 
@@ -327,6 +328,10 @@ export function StatusConsole({ session }: { session: AuthSession }) {
   const [rows, setRows] = useState<StatusConsoleRow[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  async function reload(nextView = view) {
+    setRows(await fetchStatusConsole(session, nextView));
+  }
+
   useEffect(() => {
     let cancelled = false;
     fetchStatusConsole(session, view)
@@ -378,7 +383,31 @@ export function StatusConsole({ session }: { session: AuthSession }) {
                 <td style={tdStyle}>{row.building_name}</td>
                 <td style={tdStyle}>{row.floor_name}</td>
                 <td style={tdStyle}>{row.location_name}</td>
-                <td style={tdStyle}>{row.stay_status}</td>
+                <td style={tdStyle}>
+                  {view === "private" ? (
+                    <select
+                      className="ho-select"
+                      value={row.stay_status}
+                      onChange={async (e) => {
+                        setError(null);
+                        try {
+                          await setStayStatus(session, row.location_id, e.target.value);
+                          await reload();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Stay update failed");
+                        }
+                      }}
+                    >
+                      {["VACANT", "OCCUPIED", "ARRIVAL", "DEPARTURE"].map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    row.stay_status
+                  )}
+                </td>
                 <td style={tdStyle}>{row.room_status_code ?? "—"}</td>
                 <td style={tdStyle}>{row.open_order_number ?? "—"}</td>
               </tr>

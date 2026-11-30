@@ -10,12 +10,15 @@ import {
   closeLostFound,
   completeJob,
   createJob,
+  markPushRead,
+  reassignJob,
   createLostFound,
   fetchDndMur,
   fetchJobs,
   fetchLocations,
   fetchLostFound,
   fetchPushInbox,
+  fetchStaff,
   markJobPending,
   registerPushDevice,
   startJob,
@@ -112,6 +115,7 @@ export function DndMurConsole({ session }: { session: AuthSession }) {
 
 export function JobsAndPush({ session }: { session: AuthSession }) {
   const [jobs, setJobs] = useState<JobOrder[]>([]);
+  const [staff, setStaff] = useState<Array<{ id: string; display_name: string }>>([]);
   const [inbox, setInbox] = useState<PushMessage[]>([]);
   const [title, setTitle] = useState("Guest request");
   const [locationId, setLocationId] = useState("");
@@ -131,12 +135,14 @@ export function JobsAndPush({ session }: { session: AuthSession }) {
       fetchLocations(session),
       fetchJobs(session),
       fetchPushInbox(session),
+      fetchStaff(session),
     ])
-      .then(([, locations, jobRows, pushRows]) => {
+      .then(([, locations, jobRows, pushRows, people]) => {
         if (cancelled) return;
         setLocationId(locations[0]?.id ?? "");
         setJobs(jobRows);
         setInbox(pushRows);
+        setStaff(people);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load jobs");
@@ -244,6 +250,24 @@ export function JobsAndPush({ session }: { session: AuthSession }) {
                         </button>
                       ) : null}
                       {job.status !== "COMPLETE" ? (
+                        <select
+                          className="ho-select"
+                          value={job.assigned_to ?? ""}
+                          onChange={async (e) => {
+                            if (!e.target.value) return;
+                            await reassignJob(session, job.id, e.target.value);
+                            await reload();
+                          }}
+                        >
+                          <option value="">Assign</option>
+                          {staff.map((person) => (
+                            <option key={person.id} value={person.id}>
+                              {person.display_name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
+                      {job.status !== "COMPLETE" ? (
                         <button
                           type="button"
                           style={buttonStyle}
@@ -274,7 +298,20 @@ export function JobsAndPush({ session }: { session: AuthSession }) {
                 <div style={{ opacity: 0.75, fontSize: "0.85rem" }}>
                   {msg.kind} · {msg.body}
                   {msg.delivery_status ? ` · ${msg.delivery_status}` : ""}
+                  {msg.read ? " · read" : ""}
                 </div>
+                {!msg.read ? (
+                  <button
+                    type="button"
+                    style={buttonStyle}
+                    onClick={async () => {
+                      await markPushRead(session, msg.id);
+                      await reload();
+                    }}
+                  >
+                    Mark read
+                  </button>
+                ) : null}
               </div>
             ))}
         </div>

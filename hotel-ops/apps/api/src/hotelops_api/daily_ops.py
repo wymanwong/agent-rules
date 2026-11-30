@@ -22,6 +22,7 @@ from hotelops_api.schemas import (
     MaintenanceOut,
     MaintenanceStart,
     PushOut,
+    ReassignRequest,
 )
 from hotelops_api.security import require_property_id, require_roles, require_user
 from hotelops_api.store import JobOrder, User, store
@@ -153,6 +154,22 @@ def complete_job(
         job = store.complete_job(JobOrderId(job_id), property_id)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="job not found") from exc
+    return _job_out(job)
+
+
+@router.post("/jobs/{job_id}/reassign")
+def reassign_job(
+    job_id: str,
+    body: ReassignRequest,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> JobOrderOut:
+    try:
+        job = store.reassign_job(JobOrderId(job_id), property_id, assigned_to=UserId(body.assigned_to))
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="job not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return _job_out(job)
 
 
@@ -344,6 +361,7 @@ def tick_push(
             recipient_user_ids=[str(u) for u in m.recipient_user_ids],
             delivery_status=m.delivery_status,
             delivery_detail=m.delivery_detail,
+            read=m.read,
         )
         for m in msgs
     ]
@@ -364,10 +382,34 @@ def push_inbox(
             recipient_user_ids=[str(u) for u in m.recipient_user_ids],
             delivery_status=m.delivery_status,
             delivery_detail=m.delivery_detail,
+            read=getattr(m, "read", False),
         )
         for m in store.push_messages
         if m.property_id == property_id
     ]
+
+
+@router.post("/push/{push_id}/read")
+def mark_push_read(
+    push_id: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> PushOut:
+    try:
+        message = store.mark_push_read(push_id, property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="push not found") from exc
+    return PushOut(
+        id=message.id,
+        kind=message.kind,
+        title=message.title,
+        body=message.body,
+        created_at=message.created_at.isoformat(),
+        recipient_user_ids=[str(u) for u in message.recipient_user_ids],
+        delivery_status=message.delivery_status,
+        delivery_detail=message.delivery_detail,
+        read=message.read,
+    )
 
 
 @router.get("/push/status")
