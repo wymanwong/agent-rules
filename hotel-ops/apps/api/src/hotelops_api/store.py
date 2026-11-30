@@ -257,6 +257,8 @@ class PushMessage:
     body: str
     created_at: datetime
     recipient_user_ids: list[UserId]
+    delivery_status: str = "stub"
+    delivery_detail: str = ""
 
 
 @dataclass
@@ -1044,10 +1046,29 @@ class Store:
         body: str,
         recipient_user_ids: list[UserId | None],
     ) -> PushMessage:
+        from hotelops_api.fcm import deliver_fcm
+
         recipients = [uid for uid in recipient_user_ids if uid]
         if not recipients:
             # Broadcast to all devices on property when no assignee.
             recipients = list({d.user_id for d in self.devices.values() if d.property_id == property_id})
+        tokens = [
+            d.device_id
+            for d in self.devices.values()
+            if d.property_id == property_id and d.platform == "fcm" and d.user_id in set(recipients)
+        ]
+        if not recipients:
+            tokens = [
+                d.device_id
+                for d in self.devices.values()
+                if d.property_id == property_id and d.platform == "fcm"
+            ]
+        receipt = deliver_fcm(
+            device_tokens=tokens,
+            title=title,
+            body=body,
+            data={"kind": kind, "property_id": str(property_id)},
+        )
         self._push_seq += 1
         msg = PushMessage(
             id=f"push-{self._push_seq}",
@@ -1057,6 +1078,8 @@ class Store:
             body=body,
             created_at=datetime.now(UTC),
             recipient_user_ids=recipients,
+            delivery_status=str(receipt.get("status") or "stub"),
+            delivery_detail=str(receipt.get("detail") or ""),
         )
         self.push_messages.append(msg)
         return msg
