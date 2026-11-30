@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from hotelops_api.co_machine import transition as co_transition
 from hotelops_api.dnd import duration_minutes, is_exceeded
+from hotelops_api.matrix import Assignment, MatrixPattern, assign_rooms
 from hotelops_api.domain import (
     ROOM_STATUS_NAMES,
     BuildingId,
@@ -131,7 +132,17 @@ class DeviceRegistration:
     device_id: str
     user_id: UserId
     property_id: PropertyId
-    platform: str  # fcm | apns | stub
+    platform: str  # fcm | stub (FCM only; real send deferred until FCM_SERVER_KEY)
+
+
+@dataclass
+class Tasksheet:
+    property_id: PropertyId
+    work_date: date
+    attendant_id: UserId
+    attendant_name: str
+    location_ids: list[LocationId]
+    order_ids: list[CleaningOrderId]
 
 
 @dataclass
@@ -185,6 +196,8 @@ class Store:
         self.devices: dict[str, DeviceRegistration] = {}
         self.push_messages: list[PushMessage] = []
         self.sync_receipts: set[str] = set()
+        self.matrix_patterns: dict[PropertyId, list[MatrixPattern]] = {}
+        self.tasksheets: dict[tuple[PropertyId, date, UserId], Tasksheet] = {}
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -207,6 +220,8 @@ class Store:
         self.devices.clear()
         self.push_messages.clear()
         self.sync_receipts.clear()
+        self.matrix_patterns.clear()
+        self.tasksheets.clear()
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -244,6 +259,7 @@ class Store:
         self._seed_services(p1.id)
         self._seed_services(p2.id)
         self._seed_dnd_samples(p1.id)
+        self._seed_matrix(p1.id)
 
     def _seed_room_statuses(self, property_id: PropertyId) -> None:
         for code, name in ROOM_STATUS_NAMES.items():
@@ -267,6 +283,15 @@ class Store:
                 preset=preset,
             )
             self.cleaning_services[service.id] = service
+
+    def _seed_matrix(self, property_id: PropertyId) -> None:
+        # Tower A floors → attendant; Tower B floors fall through to round-robin.
+        patterns = [
+            MatrixPattern(floor_id=str(fid), attendant_id="user-attendant")
+            for fid, floor in self.floors.items()
+            if floor.property_id == property_id and "harbour-a" in str(floor.building_id)
+        ]
+        self.matrix_patterns[property_id] = patterns
 
     def _seed_dnd_samples(self, property_id: PropertyId) -> None:
         # Mark a few Harbour rooms DND/MUR so filters have fixtures.
@@ -807,6 +832,103 @@ class Store:
         order.status = MaintenanceOrderStatus.IN_PROGRESS
         order.started_at = datetime.now(UTC)
         return order
+
+    def patterns_for(self, property_id: PropertyId) -> list[MatrixPattern]:
+        return list(self.matrix_patterns.get(property_id, []))
+
+    def set_patterns(self, property_id: PropertyId, patterns: list[MatrixPattern]) -> list[MatrixPattern]:
+        for p in patterns:
+            if FloorId(p.floor_id) not in self.floors:
+                raise ValueError(f"unknown floor: {p.floor_id}")
+            if self.get_user(p.attendant_id) is None:
+                raise ValueError(f"unknown attendant: {p.attendant_id}")
+        self.matrix_patterns[property_id] = list(patterns)
+        return self.patterns_for(property_id)
+
+    def run_matrix(self, property_id: PropertyId, *, work_date: date | None = None) -> list[Tasksheet]:
+        work_date = work_date or date.today()
+        rooms = [
+            (str(loc.id), str(loc.floor_id))
+            for loc in self.locations_for(property_id)
+            if loc.kind == LocationKind.ROOM
+        ]
+        attendants = [
+            u
+            for u in self.users_by_email.values()
+            if u.role == Role.ATTENDANT and property_id in u.property_ids
+        ]
+        if not attendants:
+            raise ValueError("no attendants for property")
+        attendant_ids = [str(u.id) for u in attendants]
+        assignments = assign_rooms(
+            rooms=rooms,
+            patterns=self.patterns_for(property_id),
+            attendant_ids=attendant_ids,
+        )
+        daily = next(
+            (s for s in self.services_for(property_id) if s.preset and "daily" in s.name.lower()),
+            None,
+        )
+        if daily is None:
+            daily = self.services_for(property_id)[0]
+
+        # Clear prior sheets for this day
+        for key in list(self.tasksheets.keys()):
+            if key[0] == property_id and key[1] == work_date:
+                del self.tasksheets[key]
+
+        by_attendant: dict[str, list[Assignment]] = {}
+        for a in assignments:
+            by_attendant.setdefault(a.attendant_id, []).append(a)
+
+        sheets: list[Tasksheet] = []
+        for attendant in attendants:
+            rows = by_attendant.get(str(attendant.id), [])
+            location_ids: list[LocationId] = []
+            order_ids: list[CleaningOrderId] = []
+            for row in rows:
+                order = self.create_cleaning_order(
+                    property_id=property_id,
+                    location_ids=[LocationId(row.location_id)],
+                    service_ids=[daily.id],
+                    assigned_to=UserId(attendant.id),
+                    additional_info=f"matrix {work_date.isoformat()}",
+                )
+                location_ids.append(LocationId(row.location_id))
+                order_ids.append(order.id)
+            sheet = Tasksheet(
+                property_id=property_id,
+                work_date=work_date,
+                attendant_id=UserId(attendant.id),
+                attendant_name=attendant.display_name,
+                location_ids=location_ids,
+                order_ids=order_ids,
+            )
+            self.tasksheets[(property_id, work_date, UserId(attendant.id))] = sheet
+            sheets.append(sheet)
+        return sheets
+
+    def tasksheets_for(self, property_id: PropertyId, *, work_date: date | None = None) -> list[Tasksheet]:
+        work_date = work_date or date.today()
+        return [
+            sheet
+            for (pid, d, _), sheet in self.tasksheets.items()
+            if pid == property_id and d == work_date
+        ]
+
+    def dashboard_widgets(self, property_id: PropertyId) -> dict:
+        open_cos = len(self.cleaning_orders_for(property_id, tab="open"))
+        dnd = len(self.dnd_mur_rows(property_id, filter_mode="dnd_exceeded"))
+        pending_jobs = len([j for j in self.jobs_for(property_id) if j.status.value == "PENDING"])
+        sheets = self.tasksheets_for(property_id)
+        assigned_rooms = sum(len(s.location_ids) for s in sheets)
+        return {
+            "open_cleaning_orders": open_cos,
+            "dnd_exceeded_rooms": dnd,
+            "pending_jobs": pending_jobs,
+            "tasksheet_count": len(sheets),
+            "assigned_rooms_today": assigned_rooms,
+        }
 
 
 store = Store()

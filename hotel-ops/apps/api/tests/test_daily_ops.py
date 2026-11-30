@@ -44,7 +44,7 @@ def test_job_pending_fires_push(client: TestClient) -> None:
     client.post(
         "/api/push/devices",
         headers=_headers(token),
-        json={"device_id": "dev-supervisor-1", "platform": "stub"},
+        json={"device_id": "dev-supervisor-1", "platform": "fcm"},
     )
     locations = client.get("/api/locations", headers=_headers(token)).json()
     created = client.post(

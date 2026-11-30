@@ -15,6 +15,7 @@ import {
 } from "./cleaning";
 import { DndMurConsole, JobsAndPush, LostFoundPanel } from "./dailyOps";
 import { LocationMaster, RoomStatusMaster } from "./masters";
+import { MatrixScreen } from "./matrix";
 
 type View =
   | "home"
@@ -26,7 +27,8 @@ type View =
   | "room-indicator"
   | "dnd-mur"
   | "jobs"
-  | "lost-found";
+  | "lost-found"
+  | "matrix";
 
 const shellStyle: CSSProperties = {
   minHeight: "100vh",
@@ -182,6 +184,7 @@ export function App() {
                 ["dnd-mur", "DND/MUR"],
                 ["jobs", "Jobs"],
                 ["lost-found", "L&F"],
+                ["matrix", "Matrix"],
                 ["locations", "Locations"],
                 ["room-status", "Room status"],
               ] as const
@@ -248,6 +251,7 @@ export function App() {
       {view === "dnd-mur" ? <DndMurConsole session={session} /> : null}
       {view === "jobs" ? <JobsAndPush session={session} /> : null}
       {view === "lost-found" ? <LostFoundPanel session={session} /> : null}
+      {view === "matrix" ? <MatrixScreen session={session} /> : null}
       {view === "locations" ? <LocationMaster session={session} /> : null}
       {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
     </main>

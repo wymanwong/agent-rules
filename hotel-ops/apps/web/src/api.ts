@@ -250,10 +250,52 @@ export function fetchPushInbox(session: AuthSession): Promise<PushMessage[]> {
 export function registerPushDevice(session: AuthSession, deviceId: string): Promise<unknown> {
   return authed(session, "/api/push/devices", {
     method: "POST",
-    body: JSON.stringify({ device_id: deviceId, platform: "stub" }),
+    body: JSON.stringify({ device_id: deviceId, platform: "fcm" }),
   });
 }
 
 export function tickPush(session: AuthSession): Promise<PushMessage[]> {
   return authed(session, "/api/push/tick", { method: "POST" }) as Promise<PushMessage[]>;
+}
+
+export type MatrixPattern = {
+  floor_id: string;
+  floor_name: string;
+  building_name: string;
+  attendant_id: string;
+  attendant_name: string;
+};
+
+export type Tasksheet = {
+  attendant_id: string;
+  attendant_name: string;
+  work_date: string;
+  location_count: number;
+  order_count: number;
+  location_names: string[];
+  order_numbers: string[];
+};
+
+export type DashboardWidgets = {
+  open_cleaning_orders: number;
+  dnd_exceeded_rooms: number;
+  pending_jobs: number;
+  tasksheet_count: number;
+  assigned_rooms_today: number;
+};
+
+export function fetchMatrixPatterns(session: AuthSession): Promise<MatrixPattern[]> {
+  return authed(session, "/api/matrix/patterns") as Promise<MatrixPattern[]>;
+}
+
+export function runMatrix(session: AuthSession): Promise<Tasksheet[]> {
+  return authed(session, "/api/matrix/run", { method: "POST" }) as Promise<Tasksheet[]>;
+}
+
+export function fetchTasksheets(session: AuthSession): Promise<Tasksheet[]> {
+  return authed(session, "/api/tasksheets") as Promise<Tasksheet[]>;
+}
+
+export function fetchDashboardWidgets(session: AuthSession): Promise<DashboardWidgets> {
+  return authed(session, "/api/dashboard/widgets") as Promise<DashboardWidgets>;
 }

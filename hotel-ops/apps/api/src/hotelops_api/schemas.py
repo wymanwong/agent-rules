@@ -230,7 +230,7 @@ class MaintenanceStart(BaseModel):
 
 class DeviceRegister(BaseModel):
     device_id: str = Field(min_length=1, max_length=120)
-    platform: str = Field(default="stub", pattern="^(fcm|apns|stub)$")
+    platform: str = Field(default="fcm", pattern="^(fcm|stub)$")
 
 
 class PushOut(BaseModel):
@@ -261,3 +261,38 @@ class OfflineSyncResultItem(BaseModel):
 
 class OfflineSyncResponse(BaseModel):
     results: list[OfflineSyncResultItem]
+
+
+class MatrixPatternOut(BaseModel):
+    floor_id: str
+    floor_name: str
+    building_name: str
+    attendant_id: str
+    attendant_name: str
+
+
+class MatrixPatternIn(BaseModel):
+    floor_id: str
+    attendant_id: str
+
+
+class MatrixPatternsUpdate(BaseModel):
+    patterns: list[MatrixPatternIn]
+
+
+class TasksheetOut(BaseModel):
+    attendant_id: str
+    attendant_name: str
+    work_date: str
+    location_count: int
+    order_count: int
+    location_names: list[str]
+    order_numbers: list[str]
+
+
+class DashboardWidgetsOut(BaseModel):
+    open_cleaning_orders: int
+    dnd_exceeded_rooms: int
+    pending_jobs: int
+    tasksheet_count: int
+    assigned_rooms_today: int
