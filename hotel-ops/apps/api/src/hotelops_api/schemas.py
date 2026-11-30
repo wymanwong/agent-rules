@@ -2,6 +2,9 @@ from pydantic import BaseModel, EmailStr, Field
 
 from hotelops_api.domain import (
     CleaningOrderStatus,
+    ConciergeKind,
+    ConciergeStatus,
+    IncidentStatus,
     JobOrderStatus,
     LocationKind,
     LostFoundStatus,
@@ -296,3 +299,97 @@ class DashboardWidgetsOut(BaseModel):
     pending_jobs: int
     tasksheet_count: int
     assigned_rooms_today: int
+
+
+class AssetOut(BaseModel):
+    id: str
+    name: str
+    tag: str
+    location_id: str | None
+
+
+class InventoryOut(BaseModel):
+    id: str
+    name: str
+    quantity: int
+    on_loan: int
+    available: int
+
+
+class InventoryLoan(BaseModel):
+    quantity: int = Field(ge=1)
+
+
+class PmOrderOut(BaseModel):
+    id: str
+    asset_id: str
+    asset_name: str
+    title: str
+    interval_days: int
+    last_done: str | None
+    next_due: str
+    due: bool
+
+
+class PmOrderCreate(BaseModel):
+    asset_id: str
+    title: str = Field(min_length=1, max_length=120)
+    interval_days: int = Field(ge=1, le=365)
+
+
+class ConciergeCreate(BaseModel):
+    kind: ConciergeKind
+    guest_name: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=1, max_length=240)
+    location_id: str | None = None
+
+
+class ConciergeOut(BaseModel):
+    id: str
+    order_number: str
+    kind: ConciergeKind
+    guest_name: str
+    description: str
+    status: ConciergeStatus
+    location_id: str | None
+    created_at: str
+
+
+class DutyLogCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=500)
+
+
+class DutyLogOut(BaseModel):
+    id: str
+    author_id: str
+    body: str
+    created_at: str
+
+
+class IncidentCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    notes: str = ""
+
+
+class IncidentOut(BaseModel):
+    id: str
+    title: str
+    status: IncidentStatus
+    notes: str
+    created_at: str
+
+
+class MapCell(BaseModel):
+    location_id: str
+    name: str
+    x: int
+    y: int
+    room_status_code: str | None
+
+
+class MapOverlayOut(BaseModel):
+    floor_id: str
+    floor_name: str
+    building_name: str
+    counts: dict[str, int]
+    cells: list[MapCell]

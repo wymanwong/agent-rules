@@ -11,6 +11,12 @@ CleaningServiceId = NewType("CleaningServiceId", str)
 JobOrderId = NewType("JobOrderId", str)
 LostFoundId = NewType("LostFoundId", str)
 MaintenanceOrderId = NewType("MaintenanceOrderId", str)
+PmOrderId = NewType("PmOrderId", str)
+AssetId = NewType("AssetId", str)
+InventoryItemId = NewType("InventoryItemId", str)
+ConciergeOrderId = NewType("ConciergeOrderId", str)
+DutyLogId = NewType("DutyLogId", str)
+IncidentId = NewType("IncidentId", str)
 
 
 class Role(StrEnum):
@@ -82,3 +88,21 @@ class MaintenanceOrderStatus(StrEnum):
     OPEN = "OPEN"
     IN_PROGRESS = "IN_PROGRESS"
     COMPLETE = "COMPLETE"
+
+
+class ConciergeKind(StrEnum):
+    BAGGAGE = "baggage"
+    PARCEL = "parcel"
+    PROPERTY_LF = "property_lf"
+
+
+class ConciergeStatus(StrEnum):
+    OPEN = "OPEN"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETE = "COMPLETE"
+
+
+class IncidentStatus(StrEnum):
+    OPEN = "OPEN"
+    INVESTIGATING = "INVESTIGATING"
+    CLOSED = "CLOSED"

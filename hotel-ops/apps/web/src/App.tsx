@@ -15,6 +15,7 @@ import {
 } from "./cleaning";
 import { DndMurConsole, JobsAndPush, LostFoundPanel } from "./dailyOps";
 import { LocationMaster, RoomStatusMaster } from "./masters";
+import { ConciergeScreen, FmScreen, MapScreen } from "./fm";
 import { MatrixScreen } from "./matrix";
 
 type View =
@@ -28,7 +29,10 @@ type View =
   | "dnd-mur"
   | "jobs"
   | "lost-found"
-  | "matrix";
+  | "matrix"
+  | "fm"
+  | "concierge"
+  | "map";
 
 const shellStyle: CSSProperties = {
   minHeight: "100vh",
@@ -185,6 +189,9 @@ export function App() {
                 ["jobs", "Jobs"],
                 ["lost-found", "L&F"],
                 ["matrix", "Matrix"],
+                ["fm", "FM"],
+                ["concierge", "Concierge"],
+                ["map", "Map"],
                 ["locations", "Locations"],
                 ["room-status", "Room status"],
               ] as const
@@ -252,6 +259,9 @@ export function App() {
       {view === "jobs" ? <JobsAndPush session={session} /> : null}
       {view === "lost-found" ? <LostFoundPanel session={session} /> : null}
       {view === "matrix" ? <MatrixScreen session={session} /> : null}
+      {view === "fm" ? <FmScreen session={session} /> : null}
+      {view === "concierge" ? <ConciergeScreen session={session} /> : null}
+      {view === "map" ? <MapScreen session={session} /> : null}
       {view === "locations" ? <LocationMaster session={session} /> : null}
       {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
     </main>
