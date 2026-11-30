@@ -194,13 +194,19 @@ export function MessengerScreen({ session }: { session: AuthSession }) {
       `${wsBase}/ws/messenger?token=${encodeURIComponent(session.token)}&property_id=${encodeURIComponent(session.property_id)}`,
     );
     wsRef.current = ws;
+    ws.onopen = () => {
+      if (!cancelled) setError(null);
+    };
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data) as ChatMsg;
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
     };
-    ws.onerror = () => setError("WebSocket error");
+    ws.onerror = () => {
+      if (!cancelled) setError("WebSocket error");
+    };
     return () => {
       cancelled = true;
+      ws.onerror = null;
       ws.close();
     };
   }, [session]);
