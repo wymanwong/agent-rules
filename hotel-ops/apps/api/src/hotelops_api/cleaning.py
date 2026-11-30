@@ -14,6 +14,9 @@ from hotelops_api.schemas import (
     CleaningOrderCreate,
     CleaningOrderOut,
     CleaningServiceOut,
+    OfflineSyncRequest,
+    OfflineSyncResponse,
+    OfflineSyncResultItem,
     RoomIndicatorRow,
     StatusConsoleRow,
 )
@@ -162,6 +165,36 @@ def complete_order(
     property_id: PropertyId = Depends(require_property_id),
 ) -> CleaningOrderOut:
     return _transition(order_id, "complete", property_id)
+
+
+@router.post("/orders/sync")
+def sync_orders(
+    body: OfflineSyncRequest,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> OfflineSyncResponse:
+    results: list[OfflineSyncResultItem] = []
+    for item in body.items:
+        try:
+            order, applied = store.apply_co_action_idempotent(
+                client_id=item.client_id,
+                order_id=CleaningOrderId(item.order_id),
+                action=item.action,
+                property_id=property_id,
+            )
+            results.append(
+                OfflineSyncResultItem(
+                    client_id=item.client_id,
+                    order_id=order.id,
+                    status=order.status.value,
+                    applied=applied,
+                )
+            )
+        except KeyError:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"order not found: {item.order_id}")
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return OfflineSyncResponse(results=results)
 
 
 @router.get("/status-console")

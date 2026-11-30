@@ -44,3 +44,17 @@ export function fetchRoomIndicator(
     `/api/cleaning/room-indicator?page=${page}&page_size=${pageSize}`,
   ) as Promise<RoomIndicatorPage>;
 }
+
+export type SyncResult = {
+  results: Array<{ client_id: string; order_id: string; status: string; applied: boolean }>;
+};
+
+export function syncOfflineActions(
+  session: AuthSession,
+  items: Array<{ client_id: string; order_id: string; action: string }>,
+): Promise<SyncResult> {
+  return authed(session, "/api/cleaning/orders/sync", {
+    method: "POST",
+    body: JSON.stringify({ items }),
+  }) as Promise<SyncResult>;
+}

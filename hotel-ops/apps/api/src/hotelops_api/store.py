@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from hotelops_api.co_machine import transition as co_transition
+from hotelops_api.dnd import duration_minutes, is_exceeded
 from hotelops_api.domain import (
     ROOM_STATUS_NAMES,
     BuildingId,
@@ -13,8 +14,14 @@ from hotelops_api.domain import (
     CleaningOrderStatus,
     CleaningServiceId,
     FloorId,
+    JobOrderId,
+    JobOrderStatus,
     LocationId,
     LocationKind,
+    LostFoundId,
+    LostFoundStatus,
+    MaintenanceOrderId,
+    MaintenanceOrderStatus,
     PropertyId,
     Role,
     RoomStatusCode,
@@ -66,6 +73,65 @@ class Location:
     kind: LocationKind
     room_status_code: RoomStatusCode | None = None
     stay_status: StayStatus = StayStatus.VACANT
+    dnd_activated_at: datetime | None = None
+    mur_activated_at: datetime | None = None
+
+
+@dataclass
+class JobOrder:
+    id: JobOrderId
+    property_id: PropertyId
+    location_id: LocationId
+    title: str
+    status: JobOrderStatus
+    assigned_to: UserId | None
+    courtesy_call: bool
+    created_at: datetime
+    due_at: datetime | None = None
+    pending_at: datetime | None = None
+    last_push_at: datetime | None = None
+    order_number: str = ""
+
+
+@dataclass
+class LostFoundItem:
+    id: LostFoundId
+    property_id: PropertyId
+    location_id: LocationId | None
+    description: str
+    status: LostFoundStatus
+    created_at: datetime
+
+
+@dataclass
+class MaintenanceOrder:
+    id: MaintenanceOrderId
+    property_id: PropertyId
+    location_id: LocationId
+    title: str
+    status: MaintenanceOrderStatus
+    photo_url: str | None
+    created_at: datetime
+    started_at: datetime | None = None
+
+
+@dataclass
+class PushMessage:
+    id: str
+    property_id: PropertyId
+    kind: str
+    title: str
+    body: str
+    created_at: datetime
+    recipient_user_ids: list[UserId]
+
+
+@dataclass
+class DeviceRegistration:
+    device_id: str
+    user_id: UserId
+    property_id: PropertyId
+    platform: str  # fcm | apns | stub
 
 
 @dataclass
@@ -113,7 +179,17 @@ class Store:
         self.room_statuses: dict[tuple[PropertyId, RoomStatusCode], RoomStatusConfig] = {}
         self.cleaning_services: dict[CleaningServiceId, CleaningService] = {}
         self.cleaning_orders: dict[CleaningOrderId, CleaningOrder] = {}
+        self.job_orders: dict[JobOrderId, JobOrder] = {}
+        self.lost_found: dict[LostFoundId, LostFoundItem] = {}
+        self.maintenance_orders: dict[MaintenanceOrderId, MaintenanceOrder] = {}
+        self.devices: dict[str, DeviceRegistration] = {}
+        self.push_messages: list[PushMessage] = []
+        self.sync_receipts: set[str] = set()
         self._co_seq = 0
+        self._job_seq = 0
+        self._lf_seq = 0
+        self._mo_seq = 0
+        self._push_seq = 0
 
     def seed(self, password_hash: str) -> None:
         self.properties.clear()
@@ -125,7 +201,17 @@ class Store:
         self.room_statuses.clear()
         self.cleaning_services.clear()
         self.cleaning_orders.clear()
+        self.job_orders.clear()
+        self.lost_found.clear()
+        self.maintenance_orders.clear()
+        self.devices.clear()
+        self.push_messages.clear()
+        self.sync_receipts.clear()
         self._co_seq = 0
+        self._job_seq = 0
+        self._lf_seq = 0
+        self._mo_seq = 0
+        self._push_seq = 0
 
         p1 = Property(id=PropertyId("prop-harbour"), name="Harbour Tower")
         p2 = Property(id=PropertyId("prop-garden"), name="Garden Wing")
@@ -157,6 +243,7 @@ class Store:
         self._seed_garden_locations(p2.id)
         self._seed_services(p1.id)
         self._seed_services(p2.id)
+        self._seed_dnd_samples(p1.id)
 
     def _seed_room_statuses(self, property_id: PropertyId) -> None:
         for code, name in ROOM_STATUS_NAMES.items():
@@ -180,6 +267,28 @@ class Store:
                 preset=preset,
             )
             self.cleaning_services[service.id] = service
+
+    def _seed_dnd_samples(self, property_id: PropertyId) -> None:
+        # Mark a few Harbour rooms DND/MUR so filters have fixtures.
+        now = datetime.now(UTC)
+        samples = [
+            ("loc-1050", 45, None),  # DND exceeded at 30m threshold
+            ("loc-1051", 10, None),  # DND under threshold
+            ("loc-1052", None, 20),  # MUR only
+        ]
+        for loc_id, dnd_mins, mur_mins in samples:
+            lid = LocationId(loc_id)
+            loc = self.locations.get(lid)
+            if loc is None or loc.property_id != property_id:
+                continue
+            dnd_at = now.replace(microsecond=0) - timedelta(minutes=dnd_mins) if dnd_mins is not None else None
+            mur_at = now.replace(microsecond=0) - timedelta(minutes=mur_mins) if mur_mins is not None else None
+            self.locations[lid] = replace(
+                loc,
+                stay_status=StayStatus.OCCUPIED,
+                dnd_activated_at=dnd_at,
+                mur_activated_at=mur_at,
+            )
 
     def _seed_harbour_locations(self, property_id: PropertyId) -> None:
         tower_a = Building(id=BuildingId("bldg-harbour-a"), property_id=property_id, name="Tower A")
@@ -404,6 +513,299 @@ class Store:
                 RoomStatusCode.VI if order.stay_status == StayStatus.VACANT else RoomStatusCode.OI
             )
         order.status = next_status
+        return order
+
+    def apply_co_action_idempotent(
+        self,
+        *,
+        client_id: str,
+        order_id: CleaningOrderId,
+        action: str,
+        property_id: PropertyId,
+    ) -> tuple[CleaningOrder, bool]:
+        """Returns (order, applied). Duplicate client_id is a no-op replay."""
+        if client_id in self.sync_receipts:
+            order = self.cleaning_orders.get(order_id)
+            if order is None or order.property_id != property_id:
+                raise KeyError(order_id)
+            return order, False
+        order = self.apply_co_action(order_id, action, property_id)
+        self.sync_receipts.add(client_id)
+        return order, True
+
+    def set_location_signal(
+        self,
+        location_id: LocationId,
+        property_id: PropertyId,
+        *,
+        dnd: bool | None = None,
+        mur: bool | None = None,
+    ) -> Location:
+        loc = self.locations.get(location_id)
+        if loc is None or loc.property_id != property_id:
+            raise KeyError(location_id)
+        now = datetime.now(UTC)
+        dnd_at = loc.dnd_activated_at
+        mur_at = loc.mur_activated_at
+        if dnd is True:
+            dnd_at = now
+        elif dnd is False:
+            dnd_at = None
+        if mur is True:
+            mur_at = now
+        elif mur is False:
+            mur_at = None
+        updated = replace(loc, dnd_activated_at=dnd_at, mur_activated_at=mur_at)
+        self.locations[location_id] = updated
+        return updated
+
+    def dnd_mur_rows(
+        self,
+        property_id: PropertyId,
+        *,
+        filter_mode: str = "all",
+        threshold_minutes: int = 30,
+        now: datetime | None = None,
+    ) -> list[dict]:
+        current = now or datetime.now(UTC)
+        rows: list[dict] = []
+        for loc in self.locations_for(property_id):
+            if loc.kind != LocationKind.ROOM:
+                continue
+            dnd_mins = duration_minutes(loc.dnd_activated_at, now=current)
+            mur_mins = duration_minutes(loc.mur_activated_at, now=current)
+            dnd_exceeded = is_exceeded(
+                loc.dnd_activated_at, threshold_minutes=threshold_minutes, now=current
+            )
+            mur_exceeded = is_exceeded(
+                loc.mur_activated_at, threshold_minutes=threshold_minutes, now=current
+            )
+            if filter_mode == "dnd_exceeded" and not dnd_exceeded:
+                continue
+            if filter_mode == "mur_exceeded" and not mur_exceeded:
+                continue
+            if filter_mode == "active" and dnd_mins is None and mur_mins is None:
+                continue
+            building = self.buildings[loc.building_id]
+            floor = self.floors[loc.floor_id]
+            rows.append(
+                {
+                    "location_id": loc.id,
+                    "location_name": loc.name,
+                    "building_name": building.name,
+                    "floor_name": floor.name,
+                    "dnd_activated_at": loc.dnd_activated_at.isoformat() if loc.dnd_activated_at else None,
+                    "mur_activated_at": loc.mur_activated_at.isoformat() if loc.mur_activated_at else None,
+                    "dnd_minutes": dnd_mins,
+                    "mur_minutes": mur_mins,
+                    "dnd_exceeded": dnd_exceeded,
+                    "mur_exceeded": mur_exceeded,
+                }
+            )
+        return rows
+
+    def create_job(
+        self,
+        *,
+        property_id: PropertyId,
+        location_id: LocationId,
+        title: str,
+        assigned_to: UserId | None,
+        courtesy_call: bool = False,
+        due_at: datetime | None = None,
+    ) -> JobOrder:
+        loc = self.locations.get(location_id)
+        if loc is None or loc.property_id != property_id:
+            raise ValueError("location not in property")
+        self._job_seq += 1
+        job_id = JobOrderId(f"job-{property_id}-{self._job_seq}")
+        job = JobOrder(
+            id=job_id,
+            property_id=property_id,
+            location_id=location_id,
+            title=title,
+            status=JobOrderStatus.OPEN,
+            assigned_to=assigned_to,
+            courtesy_call=courtesy_call,
+            created_at=datetime.now(UTC),
+            due_at=due_at,
+            order_number=f"JO-{date.today().strftime('%Y%m%d')}-{self._job_seq:04d}",
+        )
+        self.job_orders[job_id] = job
+        return job
+
+    def jobs_for(self, property_id: PropertyId) -> list[JobOrder]:
+        return sorted(
+            (j for j in self.job_orders.values() if j.property_id == property_id),
+            key=lambda j: j.created_at,
+            reverse=True,
+        )
+
+    def mark_job_pending(self, job_id: JobOrderId, property_id: PropertyId) -> JobOrder:
+        job = self.job_orders.get(job_id)
+        if job is None or job.property_id != property_id:
+            raise KeyError(job_id)
+        job.status = JobOrderStatus.PENDING
+        job.pending_at = datetime.now(UTC)
+        self.fanout_push(
+            property_id=property_id,
+            kind="job_pending",
+            title=f"Job pending {job.order_number}",
+            body=job.title,
+            recipient_user_ids=[job.assigned_to] if job.assigned_to else [],
+        )
+        job.last_push_at = datetime.now(UTC)
+        return job
+
+    def register_device(
+        self, *, device_id: str, user_id: UserId, property_id: PropertyId, platform: str
+    ) -> DeviceRegistration:
+        reg = DeviceRegistration(
+            device_id=device_id,
+            user_id=user_id,
+            property_id=property_id,
+            platform=platform,
+        )
+        self.devices[device_id] = reg
+        return reg
+
+    def fanout_push(
+        self,
+        *,
+        property_id: PropertyId,
+        kind: str,
+        title: str,
+        body: str,
+        recipient_user_ids: list[UserId | None],
+    ) -> PushMessage:
+        recipients = [uid for uid in recipient_user_ids if uid]
+        if not recipients:
+            # Broadcast to all devices on property when no assignee.
+            recipients = list({d.user_id for d in self.devices.values() if d.property_id == property_id})
+        self._push_seq += 1
+        msg = PushMessage(
+            id=f"push-{self._push_seq}",
+            property_id=property_id,
+            kind=kind,
+            title=title,
+            body=body,
+            created_at=datetime.now(UTC),
+            recipient_user_ids=recipients,
+        )
+        self.push_messages.append(msg)
+        return msg
+
+    def tick_pending_pushes(
+        self, property_id: PropertyId, *, now: datetime | None = None, interval_minutes: int = 3
+    ) -> list[PushMessage]:
+        """Simulate FCM/APNs pending reminder every N minutes."""
+        current = now or datetime.now(UTC)
+        fired: list[PushMessage] = []
+        for job in self.jobs_for(property_id):
+            if job.status != JobOrderStatus.PENDING or job.pending_at is None:
+                continue
+            last = job.last_push_at or job.pending_at
+            if (current - last).total_seconds() < interval_minutes * 60:
+                continue
+            msg = self.fanout_push(
+                property_id=property_id,
+                kind="job_pending_reminder",
+                title=f"Still pending {job.order_number}",
+                body=job.title,
+                recipient_user_ids=[job.assigned_to] if job.assigned_to else [],
+            )
+            job.last_push_at = current
+            fired.append(msg)
+        # Deadline 70%: remaining window <= 30% of total duration
+        for job in self.jobs_for(property_id):
+            if job.due_at is None or job.status in {JobOrderStatus.COMPLETE}:
+                continue
+            total = (job.due_at - job.created_at).total_seconds()
+            if total <= 0:
+                continue
+            remaining = (job.due_at - current).total_seconds()
+            if remaining < 0:
+                continue
+            if remaining / total > 0.30:
+                continue
+            # fire once per job via kind+id uniqueness in recent pushes
+            already = any(
+                m.kind == "job_deadline_70" and job.order_number in m.title
+                for m in self.push_messages
+            )
+            if already:
+                continue
+            fired.append(
+                self.fanout_push(
+                    property_id=property_id,
+                    kind="job_deadline_70",
+                    title=f"Deadline 70% {job.order_number}",
+                    body=job.title,
+                    recipient_user_ids=[job.assigned_to] if job.assigned_to else [],
+                )
+            )
+        return fired
+
+    def create_lost_found(
+        self,
+        *,
+        property_id: PropertyId,
+        location_id: LocationId | None,
+        description: str,
+    ) -> LostFoundItem:
+        if location_id is not None:
+            loc = self.locations.get(location_id)
+            if loc is None or loc.property_id != property_id:
+                raise ValueError("location not in property")
+        self._lf_seq += 1
+        item = LostFoundItem(
+            id=LostFoundId(f"lf-{property_id}-{self._lf_seq}"),
+            property_id=property_id,
+            location_id=location_id,
+            description=description,
+            status=LostFoundStatus.OPEN,
+            created_at=datetime.now(UTC),
+        )
+        self.lost_found[item.id] = item
+        return item
+
+    def lost_found_for(self, property_id: PropertyId) -> list[LostFoundItem]:
+        return sorted(
+            (i for i in self.lost_found.values() if i.property_id == property_id),
+            key=lambda i: i.created_at,
+            reverse=True,
+        )
+
+    def create_maintenance_order(
+        self, *, property_id: PropertyId, location_id: LocationId, title: str
+    ) -> MaintenanceOrder:
+        loc = self.locations.get(location_id)
+        if loc is None or loc.property_id != property_id:
+            raise ValueError("location not in property")
+        self._mo_seq += 1
+        order = MaintenanceOrder(
+            id=MaintenanceOrderId(f"mo-{property_id}-{self._mo_seq}"),
+            property_id=property_id,
+            location_id=location_id,
+            title=title,
+            status=MaintenanceOrderStatus.OPEN,
+            photo_url=None,
+            created_at=datetime.now(UTC),
+        )
+        self.maintenance_orders[order.id] = order
+        return order
+
+    def start_maintenance(
+        self, order_id: MaintenanceOrderId, property_id: PropertyId, photo_url: str | None
+    ) -> MaintenanceOrder:
+        order = self.maintenance_orders.get(order_id)
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        if not photo_url:
+            raise ValueError("photo required to start maintenance order")
+        order.photo_url = photo_url
+        order.status = MaintenanceOrderStatus.IN_PROGRESS
+        order.started_at = datetime.now(UTC)
         return order
 
 
