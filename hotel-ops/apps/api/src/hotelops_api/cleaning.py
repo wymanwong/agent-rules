@@ -14,6 +14,7 @@ from hotelops_api.schemas import (
     CleaningOrderCreate,
     CleaningOrderOut,
     CleaningServiceOut,
+    EscalateRequest,
     OfflineSyncRequest,
     OfflineSyncResponse,
     OfflineSyncResultItem,
@@ -57,6 +58,7 @@ def _order_out(order: CleaningOrder) -> CleaningOrderOut:
         paused_at=_dt(order.paused_at),
         completed_at=_dt(order.completed_at),
         legal_actions=legal_actions(order.status),
+        escalations=list(order.escalations or []),
     )
 
 
@@ -165,6 +167,25 @@ def complete_order(
     property_id: PropertyId = Depends(require_property_id),
 ) -> CleaningOrderOut:
     return _transition(order_id, "complete", property_id)
+
+
+@router.post("/orders/{order_id}/escalate")
+def escalate_order(
+    order_id: str,
+    body: EscalateRequest,
+    user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN, Role.ATTENDANT)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> CleaningOrderOut:
+    try:
+        order = store.escalate_cleaning_order(
+            order_id,
+            property_id,
+            note=body.note,
+            by=UserId(user.id),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found") from exc
+    return _order_out(order)
 
 
 @router.post("/orders/sync")

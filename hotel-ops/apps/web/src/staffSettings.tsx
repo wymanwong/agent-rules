@@ -1,0 +1,154 @@
+import { FormEvent, useEffect, useState } from "react";
+import type { AuthSession } from "./auth";
+import { inputStyle, panel, tdStyle, thStyle } from "./ui";
+import { apiBase } from "./config";
+
+type StaffMember = {
+  id: string;
+  email: string;
+  display_name: string;
+  role: string;
+};
+
+type PropertySettings = {
+  id: string;
+  name: string;
+  timezone: string;
+  notes: string;
+};
+
+async function authed(session: AuthSession, path: string, init?: RequestInit) {
+  const response = await fetch(`${apiBase()}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.token}`,
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json();
+}
+
+export function StaffDirectory({ session }: { session: AuthSession }) {
+  const [rows, setRows] = useState<StaffMember[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    authed(session, "/api/staff")
+      .then((data) => {
+        if (!cancelled) setRows(data as StaffMember[]);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load staff");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  return (
+    <section style={panel}>
+      <h2 style={{ marginTop: 0 }}>Staff directory</h2>
+      <p className="ho-muted">People assigned to this property</p>
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            {["Name", "Email", "Role"].map((h) => (
+              <th key={h} style={thStyle}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <td style={tdStyle}>{row.display_name}</td>
+              <td style={tdStyle}>{row.email}</td>
+              <td style={tdStyle}>{row.role}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+export function PropertySettingsScreen({ session }: { session: AuthSession }) {
+  const [settings, setSettings] = useState<PropertySettings | null>(null);
+  const [name, setName] = useState("");
+  const [timezone, setTimezone] = useState("Asia/Macau");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    authed(session, "/api/property/settings")
+      .then((data) => {
+        if (cancelled) return;
+        const row = data as PropertySettings;
+        setSettings(row);
+        setName(row.name);
+        setTimezone(row.timezone);
+        setNotes(row.notes);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load settings");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  return (
+    <section style={panel}>
+      <h2 style={{ marginTop: 0 }}>Property settings</h2>
+      <p className="ho-muted">Timezone and display name for {settings?.id ?? "…"}</p>
+      <form
+        className="ho-toolbar"
+        style={{ flexDirection: "column", alignItems: "stretch", maxWidth: 420 }}
+        onSubmit={async (e: FormEvent) => {
+          e.preventDefault();
+          setError(null);
+          setSaved(false);
+          try {
+            const next = (await authed(session, "/api/property/settings", {
+              method: "PATCH",
+              body: JSON.stringify({ name, timezone, notes }),
+            })) as PropertySettings;
+            setSettings(next);
+            setSaved(true);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Save failed");
+          }
+        }}
+      >
+        <label>
+          Name
+          <input value={name} onChange={(e) => setName(e.target.value)} style={{ ...inputStyle, width: "100%" }} />
+        </label>
+        <label>
+          Timezone
+          <input
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            style={{ ...inputStyle, width: "100%" }}
+          />
+        </label>
+        <label>
+          Notes
+          <input value={notes} onChange={(e) => setNotes(e.target.value)} style={{ ...inputStyle, width: "100%" }} />
+        </label>
+        <button type="submit" className="ho-btn ho-btn-primary" style={{ alignSelf: "flex-start" }}>
+          Save
+        </button>
+      </form>
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
+      {saved ? <p className="ho-muted">Saved</p> : null}
+    </section>
+  );
+}

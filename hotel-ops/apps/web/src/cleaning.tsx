@@ -9,6 +9,7 @@ import {
   StatusConsoleRow,
   cleaningOrderAction,
   createCleaningOrder,
+  escalateCleaningOrder,
   fetchCleaningOrders,
   fetchCleaningServices,
   fetchLocations,
@@ -111,6 +112,27 @@ export function CleaningOrders({ session }: { session: AuthSession }) {
                           {action}
                         </button>
                       ))}
+                    {order.status !== "COMPLETE" && order.status !== "CANCELLED" ? (
+                      <button
+                        type="button"
+                        disabled={busyId === order.id}
+                        style={buttonStyle}
+                        onClick={async () => {
+                          setBusyId(order.id);
+                          setError(null);
+                          try {
+                            await escalateCleaningOrder(session, order.id, "Supervisor follow-up requested");
+                            await reload();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Escalate failed");
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                      >
+                        escalate
+                      </button>
+                    ) : null}
                   </div>
                 </td>
               </tr>

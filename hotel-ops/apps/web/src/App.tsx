@@ -26,6 +26,7 @@ import {
   IncidentsScreen,
   InspectionChecklistScreen,
 } from "./opsSuite";
+import { PropertySettingsScreen, StaffDirectory } from "./staffSettings";
 
 type View =
   | "home"
@@ -54,7 +55,9 @@ type View =
   | "map"
   | "reports"
   | "messenger"
-  | "archives";
+  | "archives"
+  | "staff"
+  | "settings";
 
 const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
   {
@@ -112,6 +115,8 @@ const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
     items: [
       ["locations", "Locations"],
       ["room-status", "Room status"],
+      ["staff", "Staff"],
+      ["settings", "Settings"],
     ],
   },
 ];
@@ -324,6 +329,8 @@ export function App() {
         {view === "archives" ? <ArchivesScreen session={session} /> : null}
         {view === "locations" ? <LocationMaster session={session} /> : null}
         {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
+        {view === "staff" ? <StaffDirectory session={session} /> : null}
+        {view === "settings" ? <PropertySettingsScreen session={session} /> : null}
       </div>
     </div>
   );

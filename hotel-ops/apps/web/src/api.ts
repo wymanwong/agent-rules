@@ -151,6 +151,17 @@ export function cleaningOrderAction(
   }) as Promise<CleaningOrder>;
 }
 
+export function escalateCleaningOrder(
+  session: AuthSession,
+  orderId: string,
+  note: string,
+): Promise<CleaningOrder> {
+  return authed(session, `/api/cleaning/orders/${encodeURIComponent(orderId)}/escalate`, {
+    method: "POST",
+    body: JSON.stringify({ note }),
+  }) as Promise<CleaningOrder>;
+}
+
 export function fetchStatusConsole(
   session: AuthSession,
   view: "private" | "common",
