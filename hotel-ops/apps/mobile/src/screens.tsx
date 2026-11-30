@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { fetchMyOrders, fetchOrder, fetchRoomIndicator, orderAction } from "./api";
+import { escalateOrder, fetchJobs, fetchMyOrders, fetchOrder, fetchRoomIndicator, orderAction, type JobRow } from "./api";
 import { playStatusCue } from "./audio";
 import { authenticate } from "./auth";
 import { flushOfflineQueue } from "./sync";
@@ -20,7 +20,8 @@ import type { AuthSession, CleaningOrder, RoomIndicatorItem } from "./types";
 type Nav =
   | { name: "orders" }
   | { name: "detail"; orderId: string }
-  | { name: "indicator" };
+  | { name: "indicator" }
+  | { name: "jobs" };
 
 export function LoginScreen({ onLoggedIn }: { onLoggedIn: (s: AuthSession) => void }) {
   const [email, setEmail] = useState("attendant@example.com");
@@ -96,6 +97,9 @@ export function FloorApp({
           <Pressable style={styles.chip} onPress={() => setNav({ name: "indicator" })}>
             <Text style={styles.chipText}>Indicator</Text>
           </Pressable>
+          <Pressable style={styles.chip} onPress={() => setNav({ name: "jobs" })}>
+            <Text style={styles.chipText}>Jobs</Text>
+          </Pressable>
           <Pressable style={styles.chip} onPress={onSignOut}>
             <Text style={styles.chipText}>Sign out</Text>
           </Pressable>
@@ -112,7 +116,55 @@ export function FloorApp({
         />
       ) : null}
       {nav.name === "indicator" ? <RoomIndicatorScreen session={session} /> : null}
+      {nav.name === "jobs" ? <JobsScreen session={session} /> : null}
     </SafeAreaView>
+  );
+}
+
+function JobsScreen({ session }: { session: AuthSession }) {
+  const [jobs, setJobs] = useState<JobRow[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchJobs(session)
+      .then((rows) => {
+        if (!cancelled) setJobs(rows);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load jobs");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  return (
+    <View style={styles.panel}>
+      <Text style={styles.title}>Jobs</Text>
+      <Text style={styles.muted}>Property job board (read)</Text>
+      {error ? <Text style={styles.danger}>{error}</Text> : null}
+      {loading ? <ActivityIndicator color={colors.text} /> : null}
+      <FlatList
+        data={jobs}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={{ gap: 10, paddingVertical: 12 }}
+        ListEmptyComponent={!loading ? <Text style={styles.muted}>No jobs</Text> : undefined}
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>{item.order_number || item.id}</Text>
+            <Text style={styles.muted}>
+              {item.title} · {item.status}
+              {item.courtesy_call ? " · courtesy" : ""}
+            </Text>
+          </View>
+        )}
+      />
+    </View>
   );
 }
 
@@ -277,6 +329,25 @@ function OrderDetailScreen({
               <Text style={styles.buttonText}>{action}</Text>
             </Pressable>
           ))}
+        {order.status !== "COMPLETE" && order.status !== "CANCELLED" ? (
+          <Pressable
+            style={styles.button}
+            disabled={busy}
+            onPress={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                setOrder(await escalateOrder(session, orderId, "Floor escalate — guest waiting"));
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Escalate failed");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <Text style={styles.buttonText}>escalate</Text>
+          </Pressable>
+        ) : null}
       </View>
     </ScrollView>
   );

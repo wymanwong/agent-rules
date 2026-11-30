@@ -58,3 +58,23 @@ export function syncOfflineActions(
     body: JSON.stringify({ items }),
   }) as Promise<SyncResult>;
 }
+
+export type JobRow = {
+  id: string;
+  order_number: string;
+  title: string;
+  status: string;
+  courtesy_call: boolean;
+  location_id: string;
+};
+
+export function fetchJobs(session: AuthSession): Promise<JobRow[]> {
+  return authed(session, "/api/jobs") as Promise<JobRow[]>;
+}
+
+export function escalateOrder(session: AuthSession, orderId: string, note: string): Promise<CleaningOrder> {
+  return authed(session, `/api/cleaning/orders/${encodeURIComponent(orderId)}/escalate`, {
+    method: "POST",
+    body: JSON.stringify({ note }),
+  }) as Promise<CleaningOrder>;
+}

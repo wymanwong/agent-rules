@@ -49,6 +49,8 @@ from hotelops_api.domain import (
 class Property:
     id: PropertyId
     name: str
+    timezone: str = "Asia/Macau"
+    notes: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +309,7 @@ class CleaningOrder:
     completed_at: datetime | None = None
     additional_info: str = ""
     order_number: str = ""
+    escalations: list[str] | None = None
 
 
 class Store:
@@ -639,6 +642,59 @@ class Store:
 
     def properties_for(self, user: User) -> list[Property]:
         return [self.properties[pid] for pid in user.property_ids if pid in self.properties]
+
+    def staff_for(self, property_id: PropertyId) -> list[User]:
+        return sorted(
+            (u for u in self.users_by_email.values() if property_id in u.property_ids),
+            key=lambda u: (u.role.value, u.display_name),
+        )
+
+    def property_settings(self, property_id: PropertyId) -> Property:
+        prop = self.properties.get(property_id)
+        if prop is None:
+            raise KeyError(property_id)
+        return prop
+
+    def update_property_settings(
+        self,
+        property_id: PropertyId,
+        *,
+        name: str | None = None,
+        timezone: str | None = None,
+        notes: str | None = None,
+    ) -> Property:
+        prop = self.property_settings(property_id)
+        updated = Property(
+            id=prop.id,
+            name=(name if name is not None else prop.name).strip() or prop.name,
+            timezone=(timezone if timezone is not None else prop.timezone).strip() or prop.timezone,
+            notes=notes if notes is not None else prop.notes,
+        )
+        self.properties[property_id] = updated
+        return updated
+
+    def escalate_cleaning_order(
+        self,
+        order_id: str,
+        property_id: PropertyId,
+        *,
+        note: str,
+        by: UserId,
+    ) -> CleaningOrder:
+        oid = CleaningOrderId(order_id)
+        order = self.cleaning_orders.get(oid)
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        stamp = datetime.now(UTC).isoformat(timespec="seconds")
+        line = f"[{stamp}] {by}: {note.strip()}"
+        if order.escalations is None:
+            order.escalations = []
+        order.escalations.append(line)
+        if order.additional_info:
+            order.additional_info = f"{order.additional_info}\n{line}"
+        else:
+            order.additional_info = line
+        return order
 
     def locations_for(self, property_id: PropertyId) -> list[Location]:
         return sorted(

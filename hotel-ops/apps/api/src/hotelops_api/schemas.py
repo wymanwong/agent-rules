@@ -31,6 +31,25 @@ class UserOut(BaseModel):
 class PropertyOut(BaseModel):
     id: str
     name: str
+    timezone: str = "Asia/Macau"
+    notes: str = ""
+
+
+class PropertySettingsUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    notes: str | None = Field(default=None, max_length=400)
+
+
+class StaffMemberOut(BaseModel):
+    id: str
+    email: str
+    display_name: str
+    role: Role
+
+
+class EscalateRequest(BaseModel):
+    note: str = Field(min_length=1, max_length=400)
 
 
 class AuthenticateResponse(BaseModel):
@@ -132,6 +151,7 @@ class CleaningOrderOut(BaseModel):
     paused_at: str | None
     completed_at: str | None
     legal_actions: list[str]
+    escalations: list[str] = []
 
 
 class StatusConsoleRow(BaseModel):

@@ -15,6 +15,7 @@ from hotelops_api.locations import router as locations_router
 from hotelops_api.persist import load_store, save_store
 from hotelops_api.reporting import router as reporting_router
 from hotelops_api.services_ops import router as services_router
+from hotelops_api.staff import router as staff_router
 from hotelops_api.tasksheet import router as tasksheet_router
 from hotelops_api.schemas import (
     AuthenticateRequest,
@@ -57,7 +58,10 @@ def _user_out(user: User) -> UserOut:
 
 
 def _property_out_list(user: User) -> list[PropertyOut]:
-    return [PropertyOut(id=p.id, name=p.name) for p in store.properties_for(user)]
+    return [
+        PropertyOut(id=p.id, name=p.name, timezone=p.timezone, notes=p.notes)
+        for p in store.properties_for(user)
+    ]
 
 
 @asynccontextmanager
@@ -71,7 +75,7 @@ async def lifespan(_app: FastAPI):
         save_store(store)
 
 
-app = FastAPI(title="HotelOps API", version="0.14.0", lifespan=lifespan)
+app = FastAPI(title="HotelOps API", version="0.15.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8081", "http://localhost:8081"],
@@ -96,6 +100,7 @@ app.include_router(tasksheet_router)
 app.include_router(fm_router)
 app.include_router(reporting_router)
 app.include_router(services_router)
+app.include_router(staff_router)
 
 
 @app.get("/health")
