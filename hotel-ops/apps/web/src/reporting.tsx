@@ -1,27 +1,7 @@
-import { FormEvent, useEffect, useRef, useState, type CSSProperties } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import type { AuthSession } from "./auth";
 import { apiBase, wsBase } from "./config";
-
-const panel: CSSProperties = { padding: "1.25rem", maxWidth: 1100, margin: "0 auto" };
-const buttonStyle: CSSProperties = {
-  padding: "0.45rem 0.75rem",
-  border: "1px solid rgba(242, 247, 245, 0.35)",
-  background: "#f2f7f5",
-  color: "#10241f",
-  font: "inherit",
-  cursor: "pointer",
-};
-const thStyle: CSSProperties = {
-  textAlign: "left",
-  padding: "0.5rem 0.6rem",
-  borderBottom: "1px solid rgba(242,247,245,0.2)",
-  background: "#16332d",
-};
-const tdStyle: CSSProperties = {
-  padding: "0.45rem 0.6rem",
-  borderBottom: "1px solid rgba(242,247,245,0.08)",
-  fontSize: "0.88rem",
-};
+import { buttonStyle, inputStyle, panel, tdStyle, thStyle } from "./ui";
 
 type ReportMeta = { id: string; name: string };
 type ReportPayload = { columns: string[]; rows: string[][]; work_date: string };
@@ -130,7 +110,7 @@ export function ReportsScreen({ session }: { session: AuthSession }) {
           Export CSV
         </a>
       </div>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       {saved.length ? (
         <p style={{ opacity: 0.8 }}>My Reports: {saved.map((s) => s.name).join(" · ")}</p>
       ) : null}
@@ -140,7 +120,7 @@ export function ReportsScreen({ session }: { session: AuthSession }) {
         </p>
       ) : null}
       {payload ? (
-        <div style={{ overflow: "auto", maxHeight: "55vh", border: "1px solid rgba(242,247,245,0.15)" }}>
+        <div style={{ overflow: "auto", maxHeight: "55vh", border: "1px solid var(--color-border)" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
@@ -227,15 +207,17 @@ export function MessengerScreen({ session }: { session: AuthSession }) {
   return (
     <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Messenger</h2>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <div
         style={{
           minHeight: "40vh",
           maxHeight: "50vh",
           overflow: "auto",
-          border: "1px solid rgba(242,247,245,0.15)",
+          border: "1px solid var(--color-border)",
           padding: "0.75rem",
           marginBottom: "0.75rem",
+          background: "var(--color-muted)",
+          borderRadius: 8,
         }}
       >
         {messages.map((m) => (
@@ -250,14 +232,7 @@ export function MessengerScreen({ session }: { session: AuthSession }) {
         <input
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          style={{
-            flex: 1,
-            padding: "0.55rem 0.7rem",
-            border: "1px solid rgba(242,247,245,0.25)",
-            background: "rgba(255,255,255,0.06)",
-            color: "#f2f7f5",
-            font: "inherit",
-          }}
+          style={{ ...inputStyle, flex: 1 }}
           placeholder="Message the floor…"
         />
         <button type="submit" style={buttonStyle}>
@@ -291,10 +266,10 @@ export function ArchivesScreen({ session }: { session: AuthSession }) {
     <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Archives</h2>
       <p style={{ opacity: 0.8 }}>Closed cleaning / job orders for today</p>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <ul style={{ listStyle: "none", padding: 0 }}>
         {items.map((item) => (
-          <li key={`${item.kind}-${item.id}`} style={{ padding: "0.45rem 0", borderBottom: "1px solid rgba(242,247,245,0.1)" }}>
+          <li key={`${item.kind}-${item.id}`} style={{ padding: "0.45rem 0", borderBottom: "1px solid var(--color-border)" }}>
             {item.kind} · {item.label} · {item.status}
           </li>
         ))}

@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
+import { buttonStyle, panel, tdStyle, thStyle } from "./ui";
 import type { AuthSession } from "./auth";
 import {
   DashboardWidgets,
@@ -9,28 +10,6 @@ import {
   fetchTasksheets,
   runMatrix,
 } from "./api";
-
-const panel: CSSProperties = { padding: "1.25rem", maxWidth: 1100, margin: "0 auto" };
-const buttonStyle: CSSProperties = {
-  padding: "0.45rem 0.75rem",
-  border: "1px solid rgba(242, 247, 245, 0.35)",
-  background: "#f2f7f5",
-  color: "#10241f",
-  font: "inherit",
-  cursor: "pointer",
-};
-const thStyle: CSSProperties = {
-  textAlign: "left",
-  padding: "0.55rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.2)",
-  position: "sticky",
-  top: 0,
-  background: "#16332d",
-};
-const tdStyle: CSSProperties = {
-  padding: "0.5rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.08)",
-};
 
 export function MatrixScreen({ session }: { session: AuthSession }) {
   const [patterns, setPatterns] = useState<MatrixPattern[]>([]);
@@ -94,7 +73,7 @@ export function MatrixScreen({ session }: { session: AuthSession }) {
         {busy ? "Running…" : "Run matrix for today"}
       </button>
       {note ? <p style={{ color: "#b8f0c8" }}>{note}</p> : null}
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
 
       <h3>Patterns (Tower A → attendant)</h3>
       <div style={{ overflow: "auto", maxHeight: "28vh", border: "1px solid rgba(242,247,245,0.15)", marginBottom: "1rem" }}>

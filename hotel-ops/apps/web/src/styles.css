@@ -1,0 +1,414 @@
+/* HotelOps tokens — from ui-ux-pro-max design-system (adapted fonts) */
+:root {
+  --color-primary: #2563eb;
+  --color-on-primary: #ffffff;
+  --color-secondary: #3b82f6;
+  --color-on-secondary: #0f172a;
+  --color-accent: #ea580c;
+  --color-on-accent: #0f172a;
+  --color-background: #f8fafc;
+  --color-foreground: #1e293b;
+  --color-card: #ffffff;
+  --color-card-foreground: #1e293b;
+  --color-muted: #e9eff8;
+  --color-muted-foreground: #475569;
+  --color-border: #e2e8f0;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #2563eb;
+  --color-surface-deep: #0f2744;
+  --color-surface-mid: #163a5f;
+  --font-heading: "Calistoga", "Iowan Old Style", Georgia, serif;
+  --font-body: "Source Sans 3", "Source Sans Pro", "Segoe UI", sans-serif;
+  --font-mono: "Fira Code", ui-monospace, monospace;
+  --space-xs: 2px;
+  --space-sm: 4px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 16px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+  --shadow-sm: 0 1px 2px rgba(15, 39, 68, 0.06);
+  --shadow-md: 0 4px 12px rgba(15, 39, 68, 0.08);
+  --radius: 8px;
+  --header-height: 56px;
+  --sidebar-width: 220px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-foreground);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(37, 99, 235, 0.12), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(234, 88, 12, 0.08), transparent 50%),
+    linear-gradient(180deg, #eef3f9 0%, var(--color-background) 40%, #f1f5f9 100%);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.ho-brand {
+  font-family: var(--font-heading);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.ho-app {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-rows: var(--header-height) 1fr;
+  grid-template-areas:
+    "side head"
+    "side main";
+}
+
+.ho-sidebar {
+  grid-area: side;
+  background: linear-gradient(185deg, var(--color-surface-deep) 0%, var(--color-surface-mid) 100%);
+  color: #e8eef7;
+  padding: var(--space-xl) var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ho-sidebar .ho-brand {
+  font-size: 1.65rem;
+  color: #fff;
+  padding: 0 var(--space-md);
+  animation: ho-fade-up 420ms ease both;
+}
+
+.ho-nav-group {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.ho-nav-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+  padding: var(--space-sm) var(--space-md);
+}
+
+.ho-nav-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  min-height: 44px;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.ho-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ho-nav-btn[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.ho-header {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  padding: 0 var(--space-2xl);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  scroll-padding-top: var(--header-height);
+}
+
+.ho-main {
+  grid-area: main;
+  padding: var(--space-2xl);
+  min-width: 0;
+  animation: ho-fade-up 380ms ease both;
+}
+
+.ho-login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-2xl);
+  background:
+    linear-gradient(145deg, rgba(15, 39, 68, 0.92), rgba(22, 58, 95, 0.88)),
+    radial-gradient(800px 400px at 80% 20%, rgba(234, 88, 12, 0.25), transparent 60%);
+  color: #f8fafc;
+}
+
+.ho-login-card {
+  width: min(420px, 92vw);
+  display: grid;
+  gap: var(--space-xl);
+  padding: var(--space-3xl) var(--space-2xl);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+  animation: ho-fade-up 480ms ease both;
+}
+
+.ho-login-card .ho-brand {
+  font-size: 2.4rem;
+  margin: 0;
+  color: #fff;
+}
+
+.ho-panel {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: var(--space-2xl);
+  box-shadow: var(--shadow-sm);
+  max-width: 1100px;
+}
+
+.ho-panel h2 {
+  margin: 0 0 var(--space-lg);
+  font-size: 1.55rem;
+}
+
+.ho-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: var(--space-md) var(--space-xl);
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 180ms ease, transform 180ms ease, background 180ms ease;
+}
+
+.ho-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ho-btn-primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.ho-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.ho-btn-secondary {
+  background: transparent;
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.ho-btn-ghost {
+  background: var(--color-muted);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+}
+
+.ho-btn-chip {
+  min-height: 40px;
+  padding: var(--space-sm) var(--space-lg);
+  background: var(--color-muted);
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
+  font-weight: 500;
+}
+
+.ho-btn-chip[aria-pressed="true"],
+.ho-btn-chip.is-active {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
+}
+
+.ho-input,
+.ho-select,
+.ho-textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font: inherit;
+}
+
+.ho-login .ho-input {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.ho-login label {
+  display: grid;
+  gap: var(--space-sm);
+  font-size: 0.95rem;
+}
+
+.ho-error {
+  color: var(--color-destructive);
+  margin: 0;
+}
+
+.ho-muted {
+  color: var(--color-muted-foreground);
+  margin: 0;
+}
+
+.ho-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+}
+
+.ho-table-wrap {
+  overflow: auto;
+  max-height: 55vh;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.ho-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ho-table th {
+  text-align: left;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-muted);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  position: sticky;
+  top: 0;
+}
+
+.ho-table td {
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.9rem;
+}
+
+.ho-home-hero {
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - var(--header-height) - 4rem);
+  text-align: center;
+  animation: ho-fade-up 500ms ease both;
+}
+
+.ho-home-hero h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  margin: 0 0 var(--space-md);
+}
+
+.ho-user-meta {
+  font-size: 0.9rem;
+  color: var(--color-muted-foreground);
+}
+
+.ho-property {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  font-size: 0.95rem;
+}
+
+@keyframes ho-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .ho-app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "head"
+      "side"
+      "main";
+  }
+
+  .ho-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-md);
+    padding: var(--space-md);
+  }
+
+  .ho-nav-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+
+  .ho-nav-label {
+    width: 100%;
+  }
+
+  .ho-main {
+    padding: var(--space-xl);
+  }
+}
