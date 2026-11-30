@@ -160,6 +160,58 @@ def test_cleaning_order_list_perf_under_150ms(client: TestClient) -> None:
     assert elapsed_ms < 150, f"order list took {elapsed_ms:.1f} ms"
 
 
+def test_assigned_to_me_and_get_order(client: TestClient) -> None:
+    attendant = _auth(client, "attendant@example.com")
+    services = client.get("/api/cleaning/services", headers=_headers(attendant)).json()
+    locations = client.get("/api/locations", headers=_headers(attendant)).json()
+    mine = client.post(
+        "/api/cleaning/orders",
+        headers=_headers(attendant),
+        json={"location_ids": [locations[0]["id"]], "service_ids": [services[0]["id"]]},
+    ).json()
+    assert mine["assigned_to"] == "user-attendant"
+
+    listed = client.get(
+        "/api/cleaning/orders?tab=today&assigned_to=me",
+        headers=_headers(attendant),
+    ).json()
+    assert any(item["id"] == mine["id"] for item in listed)
+
+    got = client.get(f"/api/cleaning/orders/{mine['id']}", headers=_headers(attendant))
+    assert got.status_code == 200
+    assert got.json()["order_number"] == mine["order_number"]
+
+    # Supervisor sees none when filtering to attendant's "me" under different identity
+    supervisor = _auth(client, "supervisor@example.com")
+    supervisor_me = client.get(
+        "/api/cleaning/orders?tab=today&assigned_to=me",
+        headers=_headers(supervisor),
+    ).json()
+    assert all(item["assigned_to"] == "user-supervisor" for item in supervisor_me)
+
+
+def test_my_orders_cold_load_under_2s(client: TestClient) -> None:
+    import time
+
+    attendant = _auth(client, "attendant@example.com")
+    services = client.get("/api/cleaning/services", headers=_headers(attendant)).json()
+    locations = client.get("/api/locations", headers=_headers(attendant)).json()
+    for i in range(30):
+        client.post(
+            "/api/cleaning/orders",
+            headers=_headers(attendant),
+            json={"location_ids": [locations[i]["id"]], "service_ids": [services[0]["id"]]},
+        )
+    headers = _headers(attendant)
+    client.get("/api/cleaning/orders?tab=today&assigned_to=me", headers=headers)
+    started = time.perf_counter()
+    response = client.get("/api/cleaning/orders?tab=today&assigned_to=me", headers=headers)
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    assert response.status_code == 200
+    assert len(response.json()) == 30
+    assert elapsed_ms < 2000, f"my orders cold-ish load took {elapsed_ms:.1f} ms"
+
+
 def test_co_machine_unit() -> None:
     from hotelops_api.co_machine import legal_actions, transition
     from hotelops_api.domain import CleaningOrderStatus

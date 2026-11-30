@@ -4,7 +4,9 @@
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "dev:web": "pnpm --filter @hotelops/web dev",
+    "dev:mobile": "pnpm --filter @hotelops/mobile start",
     "build:web": "pnpm --filter @hotelops/web build",
-    "typecheck": "pnpm --filter @hotelops/web typecheck && pnpm --filter @hotelops/domain typecheck"
+    "typecheck": "pnpm --filter @hotelops/web typecheck && pnpm --filter @hotelops/domain typecheck && pnpm --filter @hotelops/mobile typecheck",
+    "test:mobile": "pnpm --filter @hotelops/mobile test"
   }
 }

@@ -46,3 +46,4 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm typecheck
           pnpm build:web
+          pnpm test:mobile
