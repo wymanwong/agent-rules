@@ -104,7 +104,7 @@ export function HomeDashboard({
 }
 
 export function DutyScreen({ session }: { session: AuthSession }) {
-  const [rows, setRows] = useState<Array<{ id: string; body: string; created_at: string; author_id: string }>>([]);
+  const [rows, setRows] = useState<Array<{ id: string; body: string; created_at: string; author_id: string; author_name?: string }>>([]);
   const [body, setBody] = useState("Shift handoff notes");
   const [error, setError] = useState<string | null>(null);
 
@@ -147,7 +147,7 @@ export function DutyScreen({ session }: { session: AuthSession }) {
       <ul style={{ listStyle: "none", padding: 0 }}>
         {rows.map((row) => (
           <li key={row.id} style={{ padding: "0.5rem 0", borderBottom: "1px solid var(--color-border)" }}>
-            {row.created_at.slice(0, 19)} · {row.body}
+            {row.created_at.slice(0, 19)} · {row.author_name || row.author_id} · {row.body}
           </li>
         ))}
       </ul>

@@ -5,8 +5,15 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from hotelops_api.domain import PropertyId, Role
-from hotelops_api.schemas import PropertyOut, PropertySettingsUpdate, StaffCreate, StaffMemberOut
-from hotelops_api.security import hash_password, require_property_id, require_roles, require_user
+from hotelops_api.schemas import (
+    PasswordChange,
+    PropertyOut,
+    PropertySettingsUpdate,
+    SearchHit,
+    StaffCreate,
+    StaffMemberOut,
+)
+from hotelops_api.security import hash_password, require_property_id, require_roles, require_user, verify_password
 from hotelops_api.store import User, store
 
 router = APIRouter(tags=["staff-settings"])
@@ -50,6 +57,30 @@ def create_staff(
         display_name=user.display_name,
         role=user.role,
     )
+
+
+@router.post("/api/me/password")
+def change_password(
+    body: PasswordChange,
+    user: User = Depends(require_user),
+) -> dict[str, str]:
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="current password is wrong")
+    store.set_password(user.id, hash_password(body.new_password))
+    return {"status": "ok"}
+
+
+@router.get("/api/search")
+def search(
+    q: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> list[SearchHit]:
+    try:
+        rows = store.search(property_id, q)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return [SearchHit(**row) for row in rows]
 
 
 @router.get("/api/property/settings")

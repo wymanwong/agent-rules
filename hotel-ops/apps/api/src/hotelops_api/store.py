@@ -729,6 +729,59 @@ class Store:
             order.additional_info = line
         return order
 
+    def reassign_cleaning_order(
+        self,
+        order_id: str,
+        property_id: PropertyId,
+        *,
+        assigned_to: UserId,
+    ) -> CleaningOrder:
+        order = self.cleaning_orders.get(CleaningOrderId(order_id))
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        if order.status in {CleaningOrderStatus.COMPLETE, CleaningOrderStatus.CANCELLED}:
+            raise ValueError("order is closed")
+        assignee = self.get_user(assigned_to)
+        if assignee is None or property_id not in assignee.property_ids:
+            raise ValueError("assignee not on property")
+        order.assigned_to = UserId(assignee.id)
+        return order
+
+    def set_password(self, user_id: UserId | str, password_hash: str) -> User:
+        user = self.get_user(user_id)
+        if user is None:
+            raise KeyError(user_id)
+        updated = replace(user, password_hash=password_hash)
+        self.users_by_email[user.email] = updated
+        return updated
+
+    def search(self, property_id: PropertyId, query: str, *, limit: int = 20) -> list[dict[str, str]]:
+        needle = query.strip().lower()
+        if len(needle) < 2:
+            raise ValueError("query too short")
+        hits: list[dict[str, str]] = []
+
+        def add(kind: str, item_id: str, title: str, detail: str) -> None:
+            if len(hits) >= limit:
+                return
+            blob = f"{title} {detail}".lower()
+            if needle in blob:
+                hits.append({"kind": kind, "id": item_id, "title": title, "detail": detail})
+
+        for loc in self.locations_for(property_id):
+            add("location", str(loc.id), loc.name, loc.kind.value)
+        for order in self.cleaning_orders.values():
+            if order.property_id != property_id:
+                continue
+            add("cleaning_order", str(order.id), order.order_number, order.status.value)
+        for job in self.jobs_for(property_id):
+            add("job", str(job.id), job.order_number or job.title, job.title)
+        for case in self.incidents_for(property_id):
+            add("incident", str(case.id), case.title, case.status.value)
+        for svc in self.service_orders_for(property_id):
+            add("service", svc.id, svc.title, f"{svc.kind} {svc.guest_name}")
+        return hits
+
     def locations_for(self, property_id: PropertyId) -> list[Location]:
         return sorted(
             (loc for loc in self.locations.values() if loc.property_id == property_id),

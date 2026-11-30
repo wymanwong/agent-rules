@@ -18,6 +18,7 @@ from hotelops_api.schemas import (
     OfflineSyncRequest,
     OfflineSyncResponse,
     OfflineSyncResultItem,
+    ReassignRequest,
     RoomIndicatorRow,
     StatusConsoleRow,
 )
@@ -185,6 +186,26 @@ def escalate_order(
         )
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found") from exc
+    return _order_out(order)
+
+
+@router.post("/orders/{order_id}/reassign")
+def reassign_order(
+    order_id: str,
+    body: ReassignRequest,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> CleaningOrderOut:
+    try:
+        order = store.reassign_cleaning_order(
+            order_id,
+            property_id,
+            assigned_to=UserId(body.assigned_to),
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return _order_out(order)
 
 

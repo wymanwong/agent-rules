@@ -355,6 +355,7 @@ def list_duty(
         DutyLogOut(
             id=e.id,
             author_id=e.author_id,
+            author_name=(store.get_user(e.author_id).display_name if store.get_user(e.author_id) else str(e.author_id)),
             body=e.body,
             created_at=e.created_at.isoformat(),
         )
@@ -372,6 +373,7 @@ def create_duty(
     return DutyLogOut(
         id=entry.id,
         author_id=entry.author_id,
+        author_name=user.display_name,
         body=entry.body,
         created_at=entry.created_at.isoformat(),
     )

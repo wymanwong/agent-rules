@@ -184,6 +184,106 @@ export function PropertySettingsScreen({ session }: { session: AuthSession }) {
       </form>
       {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       {saved ? <p className="ho-muted">Saved</p> : null}
+      <h3>Change password</h3>
+      <PasswordForm session={session} />
+    </section>
+  );
+}
+
+function PasswordForm({ session }: { session: AuthSession }) {
+  const [current, setCurrent] = useState("password");
+  const [next, setNext] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <form
+      className="ho-toolbar"
+      onSubmit={async (e: FormEvent) => {
+        e.preventDefault();
+        setError(null);
+        setMessage(null);
+        try {
+          await authed(session, "/api/me/password", {
+            method: "POST",
+            body: JSON.stringify({ current_password: current, new_password: next }),
+          });
+          setMessage("Password updated");
+          setNext("");
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Update failed");
+        }
+      }}
+    >
+      <input
+        type="password"
+        value={current}
+        onChange={(e) => setCurrent(e.target.value)}
+        placeholder="Current"
+        style={inputStyle}
+      />
+      <input
+        type="password"
+        value={next}
+        onChange={(e) => setNext(e.target.value)}
+        placeholder="New (6+)"
+        style={inputStyle}
+        required
+        minLength={6}
+      />
+      <button type="submit" className="ho-btn ho-btn-primary">
+        Update password
+      </button>
+      {error ? <span style={{ color: "var(--color-destructive)" }}>{error}</span> : null}
+      {message ? <span className="ho-muted">{message}</span> : null}
+    </form>
+  );
+}
+
+export function SearchScreen({ session }: { session: AuthSession }) {
+  const [q, setQ] = useState("Harbour");
+  const [hits, setHits] = useState<Array<{ kind: string; id: string; title: string; detail: string }>>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(event?: FormEvent) {
+    event?.preventDefault();
+    setError(null);
+    try {
+      setHits(
+        (await authed(session, `/api/search?q=${encodeURIComponent(q)}`)) as Array<{
+          kind: string;
+          id: string;
+          title: string;
+          detail: string;
+        }>,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Search failed");
+    }
+  }
+
+  useEffect(() => {
+    run().catch(() => undefined);
+  }, [session]);
+
+  return (
+    <section style={panel}>
+      <h2 style={{ marginTop: 0 }}>Search</h2>
+      <form className="ho-toolbar" onSubmit={run}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} style={{ ...inputStyle, minWidth: "16rem" }} />
+        <button type="submit" className="ho-btn ho-btn-primary">
+          Search
+        </button>
+      </form>
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
+      <ul style={{ listStyle: "none", padding: 0 }}>
+        {hits.map((hit) => (
+          <li key={`${hit.kind}-${hit.id}`} style={{ padding: "0.45rem 0", borderBottom: "1px solid var(--color-border)" }}>
+            {hit.kind} · {hit.title} · {hit.detail}
+          </li>
+        ))}
+        {hits.length === 0 ? <li className="ho-muted">No matches</li> : null}
+      </ul>
     </section>
   );
 }
