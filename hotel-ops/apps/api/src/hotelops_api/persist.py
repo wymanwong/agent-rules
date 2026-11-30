@@ -45,6 +45,8 @@ _ATTRS = (
     "saved_reports",
     "chat_messages",
     "meter_readings",
+    "service_orders",
+    "checklists",
     "_co_seq",
     "_job_seq",
     "_lf_seq",
@@ -59,6 +61,7 @@ _ATTRS = (
     "_saved_report_seq",
     "_chat_seq",
     "_meter_seq",
+    "_svc_seq",
 )
 
 

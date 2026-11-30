@@ -1,4 +1,4 @@
-"""Column builders for the five P0 reports."""
+"""Column builders for operational reports."""
 
 from __future__ import annotations
 
@@ -23,6 +23,10 @@ REPORT_CATALOG: list[dict[str, str]] = [
     {"id": "hk_productivity", "name": "HK Productivity"},
     {"id": "dnd_duration", "name": "DND Duration"},
     {"id": "inspection", "name": "Inspection"},
+    {"id": "job_summary", "name": "Job Summary"},
+    {"id": "maintenance_summary", "name": "Maintenance Summary"},
+    {"id": "concierge_summary", "name": "Concierge Summary"},
+    {"id": "services_summary", "name": "Guest Services Summary"},
 ]
 
 
@@ -45,6 +49,14 @@ def build_report(
         return _dnd_duration(store, property_id)
     if report_id == "inspection":
         return _inspection(store, property_id, work_date)
+    if report_id == "job_summary":
+        return _job_summary(store, property_id, work_date)
+    if report_id == "maintenance_summary":
+        return _maintenance_summary(store, property_id, work_date)
+    if report_id == "concierge_summary":
+        return _concierge_summary(store, property_id, work_date)
+    if report_id == "services_summary":
+        return _services_summary(store, property_id, work_date)
     raise ValueError(f"unknown report: {report_id}")
 
 
@@ -136,6 +148,79 @@ def _inspection(store: Any, property_id: PropertyId, work_date: date) -> dict[st
             ]
         )
     return {"report_id": "inspection", "columns": columns, "rows": rows, "work_date": work_date.isoformat()}
+
+
+def _job_summary(store: Any, property_id: PropertyId, work_date: date) -> dict[str, Any]:
+    columns = ["order_number", "title", "status", "courtesy_call", "location"]
+    rows: list[list[str]] = []
+    for job in store.jobs_for(property_id):
+        if job.created_at.date() != work_date:
+            continue
+        loc = store.locations.get(job.location_id)
+        rows.append(
+            [
+                job.order_number,
+                job.title,
+                job.status.value,
+                "yes" if job.courtesy_call else "no",
+                loc.name if loc else "",
+            ]
+        )
+    return {"report_id": "job_summary", "columns": columns, "rows": rows, "work_date": work_date.isoformat()}
+
+
+def _maintenance_summary(store: Any, property_id: PropertyId, work_date: date) -> dict[str, Any]:
+    columns = ["id", "title", "status", "location", "created_at"]
+    rows: list[list[str]] = []
+    for order in store.maintenance_for(property_id):
+        if order.created_at.date() != work_date:
+            continue
+        loc = store.locations.get(order.location_id)
+        rows.append(
+            [
+                str(order.id),
+                order.title,
+                order.status.value,
+                loc.name if loc else "",
+                order.created_at.isoformat(),
+            ]
+        )
+    return {
+        "report_id": "maintenance_summary",
+        "columns": columns,
+        "rows": rows,
+        "work_date": work_date.isoformat(),
+    }
+
+
+def _concierge_summary(store: Any, property_id: PropertyId, work_date: date) -> dict[str, Any]:
+    columns = ["order_number", "kind", "guest", "status"]
+    rows: list[list[str]] = []
+    for order in store.concierge_for(property_id):
+        if order.created_at.date() != work_date:
+            continue
+        rows.append([order.order_number, order.kind.value, order.guest_name, order.status.value])
+    return {
+        "report_id": "concierge_summary",
+        "columns": columns,
+        "rows": rows,
+        "work_date": work_date.isoformat(),
+    }
+
+
+def _services_summary(store: Any, property_id: PropertyId, work_date: date) -> dict[str, Any]:
+    columns = ["kind", "title", "guest", "status"]
+    rows: list[list[str]] = []
+    for order in store.service_orders_for(property_id):
+        if order.created_at.date() != work_date:
+            continue
+        rows.append([order.kind, order.title, order.guest_name, order.status])
+    return {
+        "report_id": "services_summary",
+        "columns": columns,
+        "rows": rows,
+        "work_date": work_date.isoformat(),
+    }
 
 
 def to_csv(payload: dict[str, Any]) -> str:

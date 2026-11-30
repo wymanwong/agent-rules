@@ -281,6 +281,9 @@ export type DashboardWidgets = {
   pending_jobs: number;
   tasksheet_count: number;
   assigned_rooms_today: number;
+  open_maintenance_orders?: number;
+  open_service_orders?: number;
+  open_incidents?: number;
 };
 
 export function fetchMatrixPatterns(session: AuthSession): Promise<MatrixPattern[]> {
@@ -453,11 +456,34 @@ export function fetchMapOverlay(session: AuthSession, floorId: string): Promise<
   return authed(session, `/api/map/overlay?floor_id=${encodeURIComponent(floorId)}`) as Promise<MapOverlay>;
 }
 
-export function createDutyLog(session: AuthSession, body: string): Promise<unknown> {
+export type DutyLog = {
+  id: string;
+  body: string;
+  created_at: string;
+  author_id: string;
+};
+
+export type IncidentRow = {
+  id: string;
+  title: string;
+  status: string;
+  notes: string;
+  created_at: string;
+};
+
+export function fetchDutyLogs(session: AuthSession): Promise<DutyLog[]> {
+  return authed(session, "/api/duty/log") as Promise<DutyLog[]>;
+}
+
+export function createDutyLog(session: AuthSession, body: string): Promise<DutyLog> {
   return authed(session, "/api/duty/log", {
     method: "POST",
     body: JSON.stringify({ body }),
-  });
+  }) as Promise<DutyLog>;
+}
+
+export function fetchIncidents(session: AuthSession): Promise<IncidentRow[]> {
+  return authed(session, "/api/duty/incidents") as Promise<IncidentRow[]>;
 }
 
 export function createIncident(

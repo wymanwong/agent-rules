@@ -205,6 +205,27 @@ class MeterReading:
 
 
 @dataclass
+class ServiceOrder:
+    id: str
+    property_id: PropertyId
+    kind: str
+    title: str
+    guest_name: str
+    location_id: LocationId | None
+    notes: str
+    status: str
+    created_at: datetime
+
+
+@dataclass
+class ChecklistItem:
+    id: str
+    order_id: CleaningOrderId
+    label: str
+    passed: bool | None = None
+
+
+@dataclass
 class SavedReport:
     id: str
     property_id: PropertyId
@@ -316,6 +337,8 @@ class Store:
         self.saved_reports: dict[str, SavedReport] = {}
         self.chat_messages: list[ChatMessage] = []
         self.meter_readings: dict[str, MeterReading] = {}
+        self.service_orders: dict[str, ServiceOrder] = {}
+        self.checklists: dict[CleaningOrderId, list[ChecklistItem]] = {}
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -330,6 +353,7 @@ class Store:
         self._saved_report_seq = 0
         self._chat_seq = 0
         self._meter_seq = 0
+        self._svc_seq = 0
 
     def seed(self, password_hash: str) -> None:
         self.properties.clear()
@@ -358,6 +382,8 @@ class Store:
         self.saved_reports.clear()
         self.chat_messages.clear()
         self.meter_readings.clear()
+        self.service_orders.clear()
+        self.checklists.clear()
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -372,6 +398,7 @@ class Store:
         self._saved_report_seq = 0
         self._chat_seq = 0
         self._meter_seq = 0
+        self._svc_seq = 0
 
         p1 = Property(id=PropertyId("prop-harbour"), name="Harbour Tower")
         p2 = Property(id=PropertyId("prop-garden"), name="Garden Wing")
@@ -489,6 +516,26 @@ class Store:
             recorded_at=datetime.now(UTC) - timedelta(days=1),
             recorded_by=UserId("user-supervisor"),
         )
+        for kind, title in (
+            ("guest", "Extra towels"),
+            ("posting", "Late checkout fee"),
+            ("minibar", "Restock soft drinks"),
+            ("facility", "Boardroom A booking"),
+            ("other", "Flower delivery"),
+        ):
+            self._svc_seq += 1
+            sid = f"svc-{property_id}-{self._svc_seq}"
+            self.service_orders[sid] = ServiceOrder(
+                id=sid,
+                property_id=property_id,
+                kind=kind,
+                title=title,
+                guest_name="Seed Guest",
+                location_id=loc.id if loc else None,
+                notes="",
+                status="OPEN",
+                created_at=datetime.now(UTC),
+            )
 
     def _seed_matrix(self, property_id: PropertyId) -> None:
         # Tower A floors → attendant; Tower B floors fall through to round-robin.
@@ -1085,6 +1132,95 @@ class Store:
         self.meter_readings[row.id] = row
         return row
 
+    def service_orders_for(self, property_id: PropertyId, *, kind: str | None = None) -> list[ServiceOrder]:
+        rows = [o for o in self.service_orders.values() if o.property_id == property_id]
+        if kind:
+            rows = [o for o in rows if o.kind == kind]
+        return sorted(rows, key=lambda o: o.created_at, reverse=True)
+
+    def create_service_order(
+        self,
+        *,
+        property_id: PropertyId,
+        kind: str,
+        title: str,
+        guest_name: str = "",
+        notes: str = "",
+        location_id: LocationId | None = None,
+    ) -> ServiceOrder:
+        if location_id is not None:
+            loc = self.locations.get(location_id)
+            if loc is None or loc.property_id != property_id:
+                raise ValueError("location not in property")
+        self._svc_seq += 1
+        order = ServiceOrder(
+            id=f"svc-{property_id}-{self._svc_seq}",
+            property_id=property_id,
+            kind=kind,
+            title=title.strip(),
+            guest_name=guest_name.strip(),
+            location_id=location_id,
+            notes=notes.strip(),
+            status="OPEN",
+            created_at=datetime.now(UTC),
+        )
+        self.service_orders[order.id] = order
+        return order
+
+    def complete_service_order(self, order_id: str, property_id: PropertyId) -> ServiceOrder:
+        order = self.service_orders.get(order_id)
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        order.status = "COMPLETE"
+        return order
+
+    _DEFAULT_CHECKLIST = (
+        "Beds made",
+        "Bathroom clean",
+        "Floor vacuumed",
+        "Amenities stocked",
+        "Trash emptied",
+        "Lights/AC checked",
+        "Safe empty",
+        "Mini-bar reset",
+        "Windows/curtains",
+        "Door lock test",
+    )
+
+    def checklist_for(self, order_id: str, property_id: PropertyId) -> list[ChecklistItem]:
+        oid = CleaningOrderId(order_id)
+        order = self.cleaning_orders.get(oid)
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        if oid not in self.checklists:
+            self.checklists[oid] = [
+                ChecklistItem(id=f"{order_id}-i{i}", order_id=oid, label=label, passed=None)
+                for i, label in enumerate(self._DEFAULT_CHECKLIST, start=1)
+            ]
+        return list(self.checklists[oid])
+
+    def set_checklist_item(
+        self,
+        order_id: str,
+        property_id: PropertyId,
+        *,
+        item_id: str,
+        passed: bool,
+        inspector_id: UserId,
+    ) -> list[ChecklistItem]:
+        items = self.checklist_for(order_id, property_id)
+        found = False
+        for item in items:
+            if item.id == item_id:
+                item.passed = passed
+                found = True
+                break
+        if not found:
+            raise KeyError(item_id)
+        _ = inspector_id
+        self.checklists[CleaningOrderId(order_id)] = items
+        return items
+
     def patterns_for(self, property_id: PropertyId) -> list[MatrixPattern]:
         return list(self.matrix_patterns.get(property_id, []))
 
@@ -1174,12 +1310,22 @@ class Store:
         pending_jobs = len([j for j in self.jobs_for(property_id) if j.status.value == "PENDING"])
         sheets = self.tasksheets_for(property_id)
         assigned_rooms = sum(len(s.location_ids) for s in sheets)
+        open_mo = len(
+            [m for m in self.maintenance_for(property_id) if m.status.value != "COMPLETE"]
+        )
+        open_svc = len([s for s in self.service_orders_for(property_id) if s.status == "OPEN"])
+        open_incidents = len(
+            [i for i in self.incidents_for(property_id) if i.status.value != "CLOSED"]
+        )
         return {
             "open_cleaning_orders": open_cos,
             "dnd_exceeded_rooms": dnd,
             "pending_jobs": pending_jobs,
             "tasksheet_count": len(sheets),
             "assigned_rooms_today": assigned_rooms,
+            "open_maintenance_orders": open_mo,
+            "open_service_orders": open_svc,
+            "open_incidents": open_incidents,
         }
 
     def maintenance_for(self, property_id: PropertyId) -> list[MaintenanceOrder]:
