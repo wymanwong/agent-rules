@@ -311,7 +311,7 @@ export function LostFoundPanel({ session }: { session: AuthSession }) {
           <li
             key={item.id}
             style={{
-              borderBottom: "1px solid rgba(242,247,245,0.1)",
+              borderBottom: "1px solid var(--color-border)",
               padding: "0.55rem 0",
             }}
           >
@@ -319,6 +319,96 @@ export function LostFoundPanel({ session }: { session: AuthSession }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+export function CourtesyCallScreen({ session }: { session: AuthSession }) {
+  const [jobs, setJobs] = useState<JobOrder[]>([]);
+  const [title, setTitle] = useState("Courtesy call — amenities");
+  const [locationId, setLocationId] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function reload() {
+    const rows = await fetchJobs(session);
+    setJobs(rows.filter((j) => j.courtesy_call));
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetchLocations(session), fetchJobs(session)])
+      .then(([locations, jobRows]) => {
+        if (cancelled) return;
+        setLocationId(locations[0]?.id ?? "");
+        setJobs(jobRows.filter((j) => j.courtesy_call));
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  return (
+    <section style={panel}>
+      <h2 style={{ marginTop: 0 }}>Courtesy Call</h2>
+      <p className="ho-muted">Guest courtesy jobs with call flag and due window</p>
+      <form
+        className="ho-toolbar"
+        onSubmit={async (event: FormEvent) => {
+          event.preventDefault();
+          setError(null);
+          try {
+            await createJob(session, {
+              location_id: locationId,
+              title,
+              courtesy_call: true,
+              due_in_minutes: 45,
+            });
+            await reload();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Create failed");
+          }
+        }}
+      >
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          style={{ ...buttonStyle, background: "var(--color-card)", minWidth: "16rem" }}
+        />
+        <button type="submit" className="ho-btn ho-btn-primary">
+          Schedule call
+        </button>
+      </form>
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
+        <thead>
+          <tr>
+            {["Job", "Room", "Status"].map((h) => (
+              <th key={h} style={thStyle}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {jobs.map((job) => (
+            <tr key={job.id}>
+              <td style={tdStyle}>{job.order_number} · {job.title}</td>
+              <td style={tdStyle}>{job.location_name}</td>
+              <td style={tdStyle}>{job.status}</td>
+            </tr>
+          ))}
+          {jobs.length === 0 ? (
+            <tr>
+              <td style={tdStyle} colSpan={3}>
+                No courtesy calls yet
+              </td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table>
     </section>
   );
 }

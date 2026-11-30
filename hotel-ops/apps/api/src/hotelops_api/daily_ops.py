@@ -221,6 +221,30 @@ def start_mo(
     )
 
 
+@router.post("/maintenance/orders/{order_id}/complete")
+def complete_mo(
+    order_id: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> MaintenanceOut:
+    try:
+        order = store.complete_maintenance(MaintenanceOrderId(order_id), property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return MaintenanceOut(
+        id=order.id,
+        property_id=order.property_id,
+        location_id=order.location_id,
+        title=order.title,
+        status=order.status,
+        photo_url=order.photo_url,
+        created_at=order.created_at.isoformat(),
+        started_at=_dt(order.started_at),
+    )
+
+
 @router.post("/push/devices", status_code=status.HTTP_201_CREATED)
 def register_device(
     body: DeviceRegister,

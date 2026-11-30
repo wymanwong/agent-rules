@@ -337,6 +337,23 @@ class PmOrderCreate(BaseModel):
     interval_days: int = Field(ge=1, le=365)
 
 
+class MeterReadingCreate(BaseModel):
+    meter_name: str = Field(min_length=1, max_length=80)
+    reading: float
+    unit: str = Field(default="m3", min_length=1, max_length=16)
+    location_id: str | None = None
+
+
+class MeterReadingOut(BaseModel):
+    id: str
+    meter_name: str
+    reading: float
+    unit: str
+    location_id: str | None
+    recorded_at: str
+    recorded_by: str
+
+
 class ConciergeCreate(BaseModel):
     kind: ConciergeKind
     guest_name: str = Field(min_length=1, max_length=80)

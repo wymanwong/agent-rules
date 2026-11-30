@@ -301,8 +301,11 @@ export function fetchDashboardWidgets(session: AuthSession): Promise<DashboardWi
 
 export type PmOrder = {
   id: string;
+  asset_id?: string;
   asset_name: string;
   title: string;
+  interval_days?: number;
+  last_done?: string | null;
   next_due: string;
   due: boolean;
 };
@@ -331,6 +334,105 @@ export type MapOverlay = {
 
 export function fetchPmDue(session: AuthSession): Promise<PmOrder[]> {
   return authed(session, "/api/fm/pm?due_only=true") as Promise<PmOrder[]>;
+}
+
+export function fetchPmAll(session: AuthSession): Promise<PmOrder[]> {
+  return authed(session, "/api/fm/pm") as Promise<PmOrder[]>;
+}
+
+export type MaintenanceOrder = {
+  id: string;
+  location_id: string;
+  title: string;
+  status: string;
+  photo_url: string | null;
+  created_at: string;
+  started_at: string | null;
+};
+
+export type AssetRow = { id: string; name: string; tag: string; location_id: string | null };
+export type InventoryRow = {
+  id: string;
+  name: string;
+  quantity: number;
+  on_loan: number;
+  available: number;
+};
+export type MeterReading = {
+  id: string;
+  meter_name: string;
+  reading: number;
+  unit: string;
+  location_id: string | null;
+  recorded_at: string;
+  recorded_by: string;
+};
+
+export function fetchMaintenanceOrders(session: AuthSession): Promise<MaintenanceOrder[]> {
+  return authed(session, "/api/maintenance/orders") as Promise<MaintenanceOrder[]>;
+}
+
+export function createMaintenanceOrder(
+  session: AuthSession,
+  body: { location_id: string; title: string },
+): Promise<MaintenanceOrder> {
+  return authed(session, "/api/maintenance/orders", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }) as Promise<MaintenanceOrder>;
+}
+
+export function startMaintenanceOrder(
+  session: AuthSession,
+  orderId: string,
+  photoUrl: string,
+): Promise<MaintenanceOrder> {
+  return authed(session, `/api/maintenance/orders/${orderId}/start`, {
+    method: "POST",
+    body: JSON.stringify({ photo_url: photoUrl }),
+  }) as Promise<MaintenanceOrder>;
+}
+
+export function completeMaintenanceOrder(
+  session: AuthSession,
+  orderId: string,
+): Promise<MaintenanceOrder> {
+  return authed(session, `/api/maintenance/orders/${orderId}/complete`, {
+    method: "POST",
+  }) as Promise<MaintenanceOrder>;
+}
+
+export function fetchAssets(session: AuthSession): Promise<AssetRow[]> {
+  return authed(session, "/api/fm/assets") as Promise<AssetRow[]>;
+}
+
+export function fetchInventory(session: AuthSession): Promise<InventoryRow[]> {
+  return authed(session, "/api/fm/inventory") as Promise<InventoryRow[]>;
+}
+
+export function loanInventory(
+  session: AuthSession,
+  itemId: string,
+  quantity: number,
+): Promise<InventoryRow> {
+  return authed(session, `/api/fm/inventory/${itemId}/loan`, {
+    method: "POST",
+    body: JSON.stringify({ quantity }),
+  }) as Promise<InventoryRow>;
+}
+
+export function fetchMeters(session: AuthSession): Promise<MeterReading[]> {
+  return authed(session, "/api/fm/meters") as Promise<MeterReading[]>;
+}
+
+export function createMeterReading(
+  session: AuthSession,
+  body: { meter_name: string; reading: number; unit?: string; location_id?: string },
+): Promise<MeterReading> {
+  return authed(session, "/api/fm/meters", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }) as Promise<MeterReading>;
 }
 
 export function fetchConcierge(session: AuthSession): Promise<ConciergeOrder[]> {

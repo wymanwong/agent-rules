@@ -24,6 +24,8 @@ from hotelops_api.schemas import (
     InventoryOut,
     MaintenanceOut,
     MapOverlayOut,
+    MeterReadingCreate,
+    MeterReadingOut,
     PmOrderCreate,
     PmOrderOut,
 )
@@ -284,3 +286,50 @@ def map_overlay(
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="floor not found") from exc
     return MapOverlayOut(**payload)
+
+
+@router.get("/api/fm/meters")
+def list_meters(
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> list[MeterReadingOut]:
+    return [
+        MeterReadingOut(
+            id=m.id,
+            meter_name=m.meter_name,
+            reading=m.reading,
+            unit=m.unit,
+            location_id=str(m.location_id) if m.location_id else None,
+            recorded_at=m.recorded_at.isoformat(),
+            recorded_by=str(m.recorded_by),
+        )
+        for m in store.meter_readings_for(property_id)
+    ]
+
+
+@router.post("/api/fm/meters", status_code=status.HTTP_201_CREATED)
+def create_meter(
+    body: MeterReadingCreate,
+    user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN, Role.ATTENDANT)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> MeterReadingOut:
+    try:
+        row = store.add_meter_reading(
+            property_id=property_id,
+            meter_name=body.meter_name,
+            reading=body.reading,
+            unit=body.unit,
+            recorded_by=UserId(user.id),
+            location_id=LocationId(body.location_id) if body.location_id else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return MeterReadingOut(
+        id=row.id,
+        meter_name=row.meter_name,
+        reading=row.reading,
+        unit=row.unit,
+        location_id=str(row.location_id) if row.location_id else None,
+        recorded_at=row.recorded_at.isoformat(),
+        recorded_by=str(row.recorded_by),
+    )

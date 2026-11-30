@@ -44,6 +44,7 @@ _ATTRS = (
     "tasksheets",
     "saved_reports",
     "chat_messages",
+    "meter_readings",
     "_co_seq",
     "_job_seq",
     "_lf_seq",
@@ -57,6 +58,7 @@ _ATTRS = (
     "_inc_seq",
     "_saved_report_seq",
     "_chat_seq",
+    "_meter_seq",
 )
 
 
