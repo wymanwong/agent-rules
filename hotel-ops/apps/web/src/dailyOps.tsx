@@ -6,6 +6,8 @@ import {
   JobOrder,
   LostFound,
   PushMessage,
+  claimLostFound,
+  completeJob,
   createJob,
   createLostFound,
   fetchDndMur,
@@ -15,6 +17,7 @@ import {
   fetchPushInbox,
   markJobPending,
   registerPushDevice,
+  startJob,
   tickPush,
 } from "./api";
 
@@ -214,18 +217,44 @@ export function JobsAndPush({ session }: { session: AuthSession }) {
                   <td style={tdStyle}>{job.location_name}</td>
                   <td style={tdStyle}>{job.status}</td>
                   <td style={tdStyle}>
-                    {job.status !== "PENDING" && job.status !== "COMPLETE" ? (
-                      <button
-                        type="button"
-                        style={buttonStyle}
-                        onClick={async () => {
-                          await markJobPending(session, job.id);
-                          await reload();
-                        }}
-                      >
-                        Mark pending
-                      </button>
-                    ) : null}
+                    <span style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap" }}>
+                      {job.status !== "PENDING" && job.status !== "COMPLETE" && job.status !== "IN_PROGRESS" ? (
+                        <button
+                          type="button"
+                          style={buttonStyle}
+                          onClick={async () => {
+                            await markJobPending(session, job.id);
+                            await reload();
+                          }}
+                        >
+                          Mark pending
+                        </button>
+                      ) : null}
+                      {job.status === "OPEN" || job.status === "PENDING" ? (
+                        <button
+                          type="button"
+                          style={buttonStyle}
+                          onClick={async () => {
+                            await startJob(session, job.id);
+                            await reload();
+                          }}
+                        >
+                          Start
+                        </button>
+                      ) : null}
+                      {job.status !== "COMPLETE" ? (
+                        <button
+                          type="button"
+                          style={buttonStyle}
+                          onClick={async () => {
+                            await completeJob(session, job.id);
+                            await reload();
+                          }}
+                        >
+                          Complete
+                        </button>
+                      ) : null}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -313,9 +342,27 @@ export function LostFoundPanel({ session }: { session: AuthSession }) {
             style={{
               borderBottom: "1px solid var(--color-border)",
               padding: "0.55rem 0",
+              display: "flex",
+              justifyContent: "space-between",
+              gap: "0.75rem",
+              alignItems: "center",
             }}
           >
-            {item.description} · {item.status}
+            <span>
+              {item.description} · {item.status}
+            </span>
+            {item.status === "OPEN" ? (
+              <button
+                type="button"
+                style={buttonStyle}
+                onClick={async () => {
+                  const next = await claimLostFound(session, item.id);
+                  setItems((prev) => prev.map((row) => (row.id === next.id ? next : row)));
+                }}
+              >
+                Claim
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>

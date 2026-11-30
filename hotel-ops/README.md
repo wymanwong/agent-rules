@@ -49,6 +49,8 @@ pnpm build:web
 
 PR-13 FM depth: MO listing (create/start/complete), inventory loan, assets, meter readings, and Courtesy Call screen (jobs with `courtesy_call`).
 
+Later stacked slices (ops suite → parity closeout): home dashboard widgets, duty/incidents, guest/posting/minibar/facility services, inspection checklist, extra report builders, PM calendar/complete, cleaning dashboard, staff directory + property settings, CO escalate, mobile jobs board, job start/complete, concierge complete, lost-found claim. Intentionally deferred: GraphQL and real FCM device push (inbox stub only).
+
 ### Single-port (PR-12)
 
 Build the web app, then run the API — it serves `apps/web/dist` on the same origin:
