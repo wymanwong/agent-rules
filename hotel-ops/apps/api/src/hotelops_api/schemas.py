@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr, Field
 
-from hotelops_api.domain import LocationKind, Role, RoomStatusCode
+from hotelops_api.domain import CleaningOrderStatus, LocationKind, Role, RoomStatusCode, StayStatus
 
 
 class AuthenticateRequest(BaseModel):
@@ -87,3 +87,58 @@ class RoomStatusOut(BaseModel):
 
 class RoomStatusUpdate(BaseModel):
     active: bool
+
+
+class CleaningServiceOut(BaseModel):
+    id: str
+    name: str
+    preset: bool
+
+
+class CleaningOrderCreate(BaseModel):
+    location_ids: list[str] = Field(min_length=1)
+    service_ids: list[str] = Field(min_length=1)
+    assigned_to: str | None = None
+    additional_info: str = ""
+
+
+class CleaningOrderOut(BaseModel):
+    id: str
+    order_number: str
+    property_id: str
+    location_ids: list[str]
+    location_names: list[str]
+    service_ids: list[str]
+    service_names: list[str]
+    assigned_to: str | None
+    status: CleaningOrderStatus
+    room_status_code: RoomStatusCode | None
+    stay_status: StayStatus
+    additional_info: str
+    created_at: str
+    started_at: str | None
+    paused_at: str | None
+    completed_at: str | None
+    legal_actions: list[str]
+
+
+class StatusConsoleRow(BaseModel):
+    location_id: str
+    location_name: str
+    building_name: str
+    floor_name: str
+    stay_status: StayStatus
+    room_status_code: RoomStatusCode | None
+    kind: LocationKind
+    open_order_id: str | None
+    open_order_number: str | None
+
+
+class RoomIndicatorRow(BaseModel):
+    location_id: str
+    location_name: str
+    building_name: str
+    floor_name: str
+    category: str
+    room_status_code: RoomStatusCode | None
+    stay_status: StayStatus

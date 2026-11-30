@@ -6,6 +6,8 @@ UserId = NewType("UserId", str)
 BuildingId = NewType("BuildingId", str)
 FloorId = NewType("FloorId", str)
 LocationId = NewType("LocationId", str)
+CleaningOrderId = NewType("CleaningOrderId", str)
+CleaningServiceId = NewType("CleaningServiceId", str)
 
 
 class Role(StrEnum):
@@ -43,3 +45,18 @@ ROOM_STATUS_NAMES: dict[RoomStatusCode, str] = {
     RoomStatusCode.OS: "Out Of Service",
     RoomStatusCode.PU: "Pickup",
 }
+
+
+class CleaningOrderStatus(StrEnum):
+    OPEN = "OPEN"
+    IN_PROGRESS = "IN_PROGRESS"
+    PAUSED = "PAUSED"
+    COMPLETE = "COMPLETE"
+    CANCELLED = "CANCELLED"
+
+
+class StayStatus(StrEnum):
+    VACANT = "VACANT"
+    OCCUPIED = "OCCUPIED"
+    ARRIVAL = "ARRIVAL"
+    DEPARTURE = "DEPARTURE"

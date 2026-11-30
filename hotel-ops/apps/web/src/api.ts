@@ -67,3 +67,105 @@ export function setRoomStatusActive(
     body: JSON.stringify({ active }),
   }) as Promise<RoomStatusRow>;
 }
+
+export type CleaningService = {
+  id: string;
+  name: string;
+  preset: boolean;
+};
+
+export type CleaningOrder = {
+  id: string;
+  order_number: string;
+  property_id: string;
+  location_ids: string[];
+  location_names: string[];
+  service_ids: string[];
+  service_names: string[];
+  assigned_to: string | null;
+  status: string;
+  room_status_code: string | null;
+  stay_status: string;
+  additional_info: string;
+  created_at: string;
+  started_at: string | null;
+  paused_at: string | null;
+  completed_at: string | null;
+  legal_actions: string[];
+};
+
+export type StatusConsoleRow = {
+  location_id: string;
+  location_name: string;
+  building_name: string;
+  floor_name: string;
+  stay_status: string;
+  room_status_code: string | null;
+  kind: string;
+  open_order_id: string | null;
+  open_order_number: string | null;
+};
+
+export type RoomIndicatorPage = {
+  page: number;
+  page_size: number;
+  total: number;
+  items: Array<{
+    location_id: string;
+    location_name: string;
+    building_name: string;
+    floor_name: string;
+    category: string;
+    room_status_code: string | null;
+    stay_status: string;
+  }>;
+};
+
+export function fetchCleaningServices(session: AuthSession): Promise<CleaningService[]> {
+  return authed(session, "/api/cleaning/services") as Promise<CleaningService[]>;
+}
+
+export function fetchCleaningOrders(
+  session: AuthSession,
+  tab: "today" | "open" | "closed",
+): Promise<CleaningOrder[]> {
+  return authed(session, `/api/cleaning/orders?tab=${tab}`) as Promise<CleaningOrder[]>;
+}
+
+export function createCleaningOrder(
+  session: AuthSession,
+  body: { location_ids: string[]; service_ids: string[]; additional_info?: string },
+): Promise<CleaningOrder> {
+  return authed(session, "/api/cleaning/orders", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }) as Promise<CleaningOrder>;
+}
+
+export function cleaningOrderAction(
+  session: AuthSession,
+  orderId: string,
+  action: "start" | "pause" | "resume" | "complete",
+): Promise<CleaningOrder> {
+  return authed(session, `/api/cleaning/orders/${orderId}/${action}`, {
+    method: "POST",
+  }) as Promise<CleaningOrder>;
+}
+
+export function fetchStatusConsole(
+  session: AuthSession,
+  view: "private" | "common",
+): Promise<StatusConsoleRow[]> {
+  return authed(session, `/api/cleaning/status-console?view=${view}`) as Promise<StatusConsoleRow[]>;
+}
+
+export function fetchRoomIndicator(
+  session: AuthSession,
+  page: number,
+  pageSize = 42,
+): Promise<RoomIndicatorPage> {
+  return authed(
+    session,
+    `/api/cleaning/room-indicator?page=${page}&page_size=${pageSize}`,
+  ) as Promise<RoomIndicatorPage>;
+}

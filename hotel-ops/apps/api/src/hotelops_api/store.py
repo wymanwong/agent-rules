@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
 
+from hotelops_api.co_machine import transition as co_transition
 from hotelops_api.domain import (
     ROOM_STATUS_NAMES,
     BuildingId,
+    CleaningOrderId,
+    CleaningOrderStatus,
+    CleaningServiceId,
     FloorId,
     LocationId,
     LocationKind,
     PropertyId,
     Role,
     RoomStatusCode,
+    StayStatus,
     UserId,
 )
 
@@ -58,6 +64,8 @@ class Location:
     name: str
     category: str
     kind: LocationKind
+    room_status_code: RoomStatusCode | None = None
+    stay_status: StayStatus = StayStatus.VACANT
 
 
 @dataclass
@@ -66,6 +74,32 @@ class RoomStatusConfig:
     code: RoomStatusCode
     name: str
     active: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class CleaningService:
+    id: CleaningServiceId
+    property_id: PropertyId
+    name: str
+    preset: bool = False
+
+
+@dataclass
+class CleaningOrder:
+    id: CleaningOrderId
+    property_id: PropertyId
+    location_ids: list[LocationId]
+    service_ids: list[CleaningServiceId]
+    assigned_to: UserId | None
+    status: CleaningOrderStatus
+    room_status_code: RoomStatusCode | None
+    stay_status: StayStatus
+    created_at: datetime
+    started_at: datetime | None = None
+    paused_at: datetime | None = None
+    completed_at: datetime | None = None
+    additional_info: str = ""
+    order_number: str = ""
 
 
 class Store:
@@ -77,8 +111,22 @@ class Store:
         self.floors: dict[FloorId, Floor] = {}
         self.locations: dict[LocationId, Location] = {}
         self.room_statuses: dict[tuple[PropertyId, RoomStatusCode], RoomStatusConfig] = {}
+        self.cleaning_services: dict[CleaningServiceId, CleaningService] = {}
+        self.cleaning_orders: dict[CleaningOrderId, CleaningOrder] = {}
+        self._co_seq = 0
 
     def seed(self, password_hash: str) -> None:
+        self.properties.clear()
+        self.users_by_email.clear()
+        self.refresh_tokens.clear()
+        self.buildings.clear()
+        self.floors.clear()
+        self.locations.clear()
+        self.room_statuses.clear()
+        self.cleaning_services.clear()
+        self.cleaning_orders.clear()
+        self._co_seq = 0
+
         p1 = Property(id=PropertyId("prop-harbour"), name="Harbour Tower")
         p2 = Property(id=PropertyId("prop-garden"), name="Garden Wing")
         self.properties = {p1.id: p1, p2.id: p2}
@@ -107,6 +155,8 @@ class Store:
         self._seed_room_statuses(p2.id)
         self._seed_harbour_locations(p1.id)
         self._seed_garden_locations(p2.id)
+        self._seed_services(p1.id)
+        self._seed_services(p2.id)
 
     def _seed_room_statuses(self, property_id: PropertyId) -> None:
         for code, name in ROOM_STATUS_NAMES.items():
@@ -117,13 +167,26 @@ class Store:
                 active=True,
             )
 
+    def _seed_services(self, property_id: PropertyId) -> None:
+        for sid, name, preset in (
+            (f"svc-{property_id}-daily", "Daily Assignment", True),
+            (f"svc-{property_id}-eng", "Engineering Touch Up", True),
+            (f"svc-{property_id}-checkout", "Checkout Clean", False),
+        ):
+            service = CleaningService(
+                id=CleaningServiceId(sid),
+                property_id=property_id,
+                name=name,
+                preset=preset,
+            )
+            self.cleaning_services[service.id] = service
+
     def _seed_harbour_locations(self, property_id: PropertyId) -> None:
         tower_a = Building(id=BuildingId("bldg-harbour-a"), property_id=property_id, name="Tower A")
         tower_b = Building(id=BuildingId("bldg-harbour-b"), property_id=property_id, name="Tower B")
         self.buildings[tower_a.id] = tower_a
         self.buildings[tower_b.id] = tower_b
 
-        # 11 floors × 10 rooms in A = 110, 11 floors × 10 in B = 110 → 220 rooms
         room_no = 1001
         for building, start_level in ((tower_a, 1), (tower_b, 1)):
             for level in range(start_level, start_level + 11):
@@ -137,6 +200,8 @@ class Store:
                 )
                 for _ in range(10):
                     loc_id = LocationId(f"loc-{room_no}")
+                    # Match observed SJM mix: many VD, some OD
+                    code = RoomStatusCode.VD if room_no % 5 else RoomStatusCode.OD
                     self.locations[loc_id] = Location(
                         id=loc_id,
                         property_id=property_id,
@@ -145,6 +210,8 @@ class Store:
                         name=str(room_no),
                         category="Guest Room",
                         kind=LocationKind.ROOM,
+                        room_status_code=code,
+                        stay_status=StayStatus.VACANT,
                     )
                     room_no += 1
 
@@ -169,6 +236,8 @@ class Store:
                 name=f"G{n:02d}",
                 category="Guest Room",
                 kind=LocationKind.ROOM,
+                room_status_code=RoomStatusCode.VC,
+                stay_status=StayStatus.VACANT,
             )
 
     def get_user_by_email(self, email: str) -> User | None:
@@ -238,9 +307,101 @@ class Store:
             name=name,
             category=category,
             kind=kind,
+            room_status_code=RoomStatusCode.VD,
+            stay_status=StayStatus.VACANT,
         )
         self.locations[loc_id] = location
         return location
+
+    def services_for(self, property_id: PropertyId) -> list[CleaningService]:
+        return [s for s in self.cleaning_services.values() if s.property_id == property_id]
+
+    def create_cleaning_order(
+        self,
+        *,
+        property_id: PropertyId,
+        location_ids: list[LocationId],
+        service_ids: list[CleaningServiceId],
+        assigned_to: UserId | None,
+        additional_info: str = "",
+    ) -> CleaningOrder:
+        if not location_ids:
+            raise ValueError("at least one location required")
+        if not service_ids:
+            raise ValueError("at least one service required")
+        for lid in location_ids:
+            loc = self.locations.get(lid)
+            if loc is None or loc.property_id != property_id:
+                raise ValueError(f"location not in property: {lid}")
+        for sid in service_ids:
+            svc = self.cleaning_services.get(sid)
+            if svc is None or svc.property_id != property_id:
+                raise ValueError(f"service not in property: {sid}")
+
+        primary = self.locations[location_ids[0]]
+        self._co_seq += 1
+        order_id = CleaningOrderId(f"co-{property_id}-{self._co_seq}")
+        order = CleaningOrder(
+            id=order_id,
+            property_id=property_id,
+            location_ids=list(location_ids),
+            service_ids=list(service_ids),
+            assigned_to=assigned_to,
+            status=CleaningOrderStatus.OPEN,
+            room_status_code=primary.room_status_code,
+            stay_status=primary.stay_status,
+            created_at=datetime.now(UTC),
+            additional_info=additional_info,
+            order_number=f"CO-{date.today().strftime('%Y%m%d')}-{self._co_seq:04d}",
+        )
+        self.cleaning_orders[order_id] = order
+        return order
+
+    def cleaning_orders_for(
+        self,
+        property_id: PropertyId,
+        *,
+        tab: str = "today",
+    ) -> list[CleaningOrder]:
+        today = date.today()
+        orders = [o for o in self.cleaning_orders.values() if o.property_id == property_id]
+        if tab == "open":
+            orders = [o for o in orders if o.status in {CleaningOrderStatus.OPEN, CleaningOrderStatus.IN_PROGRESS, CleaningOrderStatus.PAUSED}]
+        elif tab == "closed":
+            orders = [o for o in orders if o.status in {CleaningOrderStatus.COMPLETE, CleaningOrderStatus.CANCELLED}]
+        else:  # today
+            orders = [o for o in orders if o.created_at.date() == today]
+        return sorted(orders, key=lambda o: o.created_at, reverse=True)
+
+    def apply_co_action(self, order_id: CleaningOrderId, action: str, property_id: PropertyId) -> CleaningOrder:
+        order = self.cleaning_orders.get(order_id)
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        next_status = co_transition(order.status, action)
+        now = datetime.now(UTC)
+        if action == "start":
+            order.started_at = now
+            order.paused_at = None
+        elif action == "pause":
+            order.paused_at = now
+        elif action == "resume":
+            order.paused_at = None
+        elif action == "complete":
+            order.completed_at = now
+            # After passed inspection path: vacant -> VI, occupied -> OI
+            for lid in order.location_ids:
+                loc = self.locations[lid]
+                inspected = (
+                    RoomStatusCode.VI
+                    if loc.stay_status == StayStatus.VACANT
+                    else RoomStatusCode.OI
+                )
+                self.locations[lid] = replace(loc, room_status_code=inspected)
+            order.room_status_code = (
+                RoomStatusCode.VI if order.stay_status == StayStatus.VACANT else RoomStatusCode.OI
+            )
+        order.status = next_status
+        return order
 
 
 store = Store()
