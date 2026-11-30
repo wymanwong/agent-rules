@@ -23,6 +23,8 @@ uvicorn hotelops_api.main:app --app-dir src --host 127.0.0.1 --port 8000
 
 Health check: `curl -s http://127.0.0.1:8000/health`
 
+Optional durability (PR-11): set `HOTELOPS_DATA_PATH=./hotelops.db` so the API writes an SQLite snapshot and reloads it on the next start. Unset or `memory` keeps an ephemeral in-memory store (pytest default).
+
 Seed login (PR-02): `supervisor@example.com` / `password` (also `attendant@example.com` / `password`).
 Authenticate: `POST /api/security/authenticate` with JSON `{ "email", "password" }`.
 

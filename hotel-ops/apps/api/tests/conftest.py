@@ -1,3 +1,8 @@
+import os
+
+# Keep the shared Store ephemeral for the pytest suite.
+os.environ["HOTELOPS_DATA_PATH"] = "memory"
+
 import pytest
 from fastapi.testclient import TestClient
 
