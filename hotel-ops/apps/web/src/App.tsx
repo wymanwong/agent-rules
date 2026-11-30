@@ -18,6 +18,13 @@ import { LocationMaster, RoomStatusMaster } from "./masters";
 import { ConciergeScreen, FmScreen, MapScreen } from "./fm";
 import { MatrixScreen } from "./matrix";
 import { ArchivesScreen, MessengerScreen, ReportsScreen } from "./reporting";
+import {
+  DutyScreen,
+  GuestServicesScreen,
+  HomeDashboard,
+  IncidentsScreen,
+  InspectionChecklistScreen,
+} from "./opsSuite";
 
 type View =
   | "home"
@@ -27,11 +34,19 @@ type View =
   | "create-co"
   | "status-console"
   | "room-indicator"
+  | "checklist"
   | "dnd-mur"
   | "jobs"
   | "courtesy"
   | "lost-found"
   | "matrix"
+  | "duty"
+  | "incidents"
+  | "guest"
+  | "posting"
+  | "minibar"
+  | "other-svc"
+  | "facility"
   | "fm"
   | "concierge"
   | "map"
@@ -48,6 +63,7 @@ const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
       ["create-co", "Create CO"],
       ["status-console", "Console"],
       ["room-indicator", "Indicator"],
+      ["checklist", "Checklist"],
     ],
   },
   {
@@ -58,6 +74,18 @@ const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
       ["courtesy", "Courtesy"],
       ["lost-found", "Lost & Found"],
       ["matrix", "Matrix"],
+      ["duty", "Duty log"],
+      ["incidents", "Incidents"],
+    ],
+  },
+  {
+    label: "Guest services",
+    items: [
+      ["guest", "Guest"],
+      ["posting", "Posting"],
+      ["minibar", "Minibar"],
+      ["other-svc", "Other"],
+      ["facility", "Facility"],
     ],
   },
   {
@@ -249,12 +277,11 @@ export function App() {
       <div className="ho-main">
         {error ? <p className="ho-error">{error}</p> : null}
         {view === "home" ? (
-          <section className="ho-home-hero">
-            <div>
-              <h1>{propertyName || "…"}</h1>
-              <p className="ho-muted">Signed-in shell · run the daily cleaning loop</p>
-            </div>
-          </section>
+          <HomeDashboard
+            session={session}
+            propertyName={propertyName}
+            onNavigate={(next) => setView(next as View)}
+          />
         ) : null}
         {view === "orders" ? <CleaningOrders session={session} /> : null}
         {view === "create-co" ? (
@@ -262,11 +289,29 @@ export function App() {
         ) : null}
         {view === "status-console" ? <StatusConsole session={session} /> : null}
         {view === "room-indicator" ? <RoomIndicator session={session} /> : null}
+        {view === "checklist" ? <InspectionChecklistScreen session={session} /> : null}
         {view === "dnd-mur" ? <DndMurConsole session={session} /> : null}
         {view === "jobs" ? <JobsAndPush session={session} /> : null}
         {view === "courtesy" ? <CourtesyCallScreen session={session} /> : null}
         {view === "lost-found" ? <LostFoundPanel session={session} /> : null}
         {view === "matrix" ? <MatrixScreen session={session} /> : null}
+        {view === "duty" ? <DutyScreen session={session} /> : null}
+        {view === "incidents" ? <IncidentsScreen session={session} /> : null}
+        {view === "guest" ? (
+          <GuestServicesScreen session={session} kind="guest" title="Guest services" />
+        ) : null}
+        {view === "posting" ? (
+          <GuestServicesScreen session={session} kind="posting" title="Posting" />
+        ) : null}
+        {view === "minibar" ? (
+          <GuestServicesScreen session={session} kind="minibar" title="Minibar" />
+        ) : null}
+        {view === "other-svc" ? (
+          <GuestServicesScreen session={session} kind="other" title="Other services" />
+        ) : null}
+        {view === "facility" ? (
+          <GuestServicesScreen session={session} kind="facility" title="Facility booking" />
+        ) : null}
         {view === "fm" ? <FmScreen session={session} /> : null}
         {view === "concierge" ? <ConciergeScreen session={session} /> : null}
         {view === "map" ? <MapScreen session={session} /> : null}

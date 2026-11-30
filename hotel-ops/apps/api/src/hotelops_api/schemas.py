@@ -299,6 +299,9 @@ class DashboardWidgetsOut(BaseModel):
     pending_jobs: int
     tasksheet_count: int
     assigned_rooms_today: int
+    open_maintenance_orders: int = 0
+    open_service_orders: int = 0
+    open_incidents: int = 0
 
 
 class AssetOut(BaseModel):
