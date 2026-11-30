@@ -12,6 +12,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from hotelops_api.domain import PropertyId, Role, UserId
+from hotelops_api.persist import save_store
 from hotelops_api.reports import REPORT_CATALOG, build_report, to_csv, to_pdf
 from hotelops_api.security import JWT_SECRET, decode_token, require_property_id, require_user
 from hotelops_api.store import User, store
@@ -280,6 +281,7 @@ async def messenger_ws(websocket: WebSocket, token: str = Query(...), property_i
                 display_name=user.display_name,
                 body=body[:500],
             )
+            save_store(store)
             out = {
                 "id": msg.id,
                 "user_id": msg.user_id,

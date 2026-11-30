@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from hotelops_api.cleaning import router as cleaning_router
@@ -8,6 +8,7 @@ from hotelops_api.daily_ops import router as daily_ops_router
 from hotelops_api.domain import PropertyId, Role
 from hotelops_api.fm import router as fm_router
 from hotelops_api.locations import router as locations_router
+from hotelops_api.persist import load_store, save_store
 from hotelops_api.reporting import router as reporting_router
 from hotelops_api.tasksheet import router as tasksheet_router
 from hotelops_api.schemas import (
@@ -46,11 +47,16 @@ def _property_out_list(user: User) -> list[PropertyOut]:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    store.seed(password_hash=hash_password("password"))
-    yield
+    if not load_store(store):
+        store.seed(password_hash=hash_password("password"))
+        save_store(store)
+    try:
+        yield
+    finally:
+        save_store(store)
 
 
-app = FastAPI(title="HotelOps API", version="0.8.0", lifespan=lifespan)
+app = FastAPI(title="HotelOps API", version="0.9.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8081", "http://localhost:8081"],
@@ -58,6 +64,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def persist_writes(request: Request, call_next):
+    response = await call_next(request)
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"} and response.status_code < 500:
+        save_store(store)
+    return response
+
+
 app.include_router(locations_router)
 app.include_router(cleaning_router)
 app.include_router(daily_ops_router)

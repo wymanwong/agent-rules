@@ -1,4 +1,8 @@
-"""In-memory seed store. Replace with Postgres in a later PR."""
+"""In-memory operational store with optional SQLite snapshot persistence.
+
+Set HOTELOPS_DATA_PATH to a .db file to survive process restarts.
+Relational Postgres remains a later hardening step.
+"""
 
 from __future__ import annotations
 
