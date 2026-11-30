@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import type { AuthSession } from "./auth";
+import { apiBase } from "./config";
 import { buttonStyle, panel, tdStyle, thStyle } from "./ui";
 import {
   CleaningOrder,
@@ -11,6 +12,7 @@ import {
   createCleaningOrder,
   escalateCleaningOrder,
   fetchCleaningOrders,
+  reassignCleaningOrder,
   fetchCleaningServices,
   fetchLocations,
   fetchRoomIndicator,
@@ -23,6 +25,7 @@ type Tab = "today" | "open" | "closed";
 export function CleaningOrders({ session }: { session: AuthSession }) {
   const [tab, setTab] = useState<Tab>("today");
   const [orders, setOrders] = useState<CleaningOrder[]>([]);
+  const [staff, setStaff] = useState<Array<{ id: string; display_name: string }>>([]);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -44,6 +47,26 @@ export function CleaningOrders({ session }: { session: AuthSession }) {
       cancelled = true;
     };
   }, [session, tab]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${apiBase()}/api/staff`, {
+      headers: { Authorization: `Bearer ${session.token}` },
+    })
+      .then(async (res) => {
+        if (!res.ok) return [];
+        return res.json();
+      })
+      .then((rows: Array<{ id: string; display_name: string }>) => {
+        if (!cancelled) setStaff(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setStaff([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   async function onAction(orderId: string, action: "start" | "pause" | "resume" | "complete") {
     setBusyId(orderId);
@@ -112,6 +135,33 @@ export function CleaningOrders({ session }: { session: AuthSession }) {
                           {action}
                         </button>
                       ))}
+                    {order.status !== "COMPLETE" && order.status !== "CANCELLED" ? (
+                      <select
+                        className="ho-select"
+                        value={order.assigned_to ?? ""}
+                        onChange={async (e) => {
+                          const next = e.target.value;
+                          if (!next) return;
+                          setBusyId(order.id);
+                          setError(null);
+                          try {
+                            await reassignCleaningOrder(session, order.id, next);
+                            await reload();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Reassign failed");
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                      >
+                        <option value="">Assign</option>
+                        {staff.map((person) => (
+                          <option key={person.id} value={person.id}>
+                            {person.display_name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
                     {order.status !== "COMPLETE" && order.status !== "CANCELLED" ? (
                       <button
                         type="button"

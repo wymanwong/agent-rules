@@ -431,8 +431,25 @@ class DutyLogCreate(BaseModel):
 class DutyLogOut(BaseModel):
     id: str
     author_id: str
+    author_name: str = ""
     body: str
     created_at: str
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=80)
+    new_password: str = Field(min_length=6, max_length=80)
+
+
+class ReassignRequest(BaseModel):
+    assigned_to: str
+
+
+class SearchHit(BaseModel):
+    kind: str
+    id: str
+    title: str
+    detail: str
 
 
 class IncidentCreate(BaseModel):

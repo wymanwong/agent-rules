@@ -27,7 +27,7 @@ import {
   InspectionChecklistScreen,
 } from "./opsSuite";
 import { GraphQLConsole } from "./graphqlConsole";
-import { PropertySettingsScreen, StaffDirectory } from "./staffSettings";
+import { PropertySettingsScreen, SearchScreen, StaffDirectory } from "./staffSettings";
 
 type View =
   | "home"
@@ -59,6 +59,7 @@ type View =
   | "archives"
   | "staff"
   | "settings"
+  | "search"
   | "graphql";
 
 const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
@@ -110,6 +111,7 @@ const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
       ["reports", "Reports"],
       ["messenger", "Chat"],
       ["archives", "Archives"],
+      ["search", "Search"],
       ["graphql", "GraphQL"],
     ],
   },
@@ -331,6 +333,7 @@ export function App() {
         {view === "messenger" ? <MessengerScreen session={session} /> : null}
         {view === "archives" ? <ArchivesScreen session={session} /> : null}
         {view === "graphql" ? <GraphQLConsole session={session} /> : null}
+        {view === "search" ? <SearchScreen session={session} /> : null}
         {view === "locations" ? <LocationMaster session={session} /> : null}
         {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
         {view === "staff" ? <StaffDirectory session={session} /> : null}

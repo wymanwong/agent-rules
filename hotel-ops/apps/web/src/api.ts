@@ -162,6 +162,17 @@ export function escalateCleaningOrder(
   }) as Promise<CleaningOrder>;
 }
 
+export function reassignCleaningOrder(
+  session: AuthSession,
+  orderId: string,
+  assignedTo: string,
+): Promise<CleaningOrder> {
+  return authed(session, `/api/cleaning/orders/${encodeURIComponent(orderId)}/reassign`, {
+    method: "POST",
+    body: JSON.stringify({ assigned_to: assignedTo }),
+  }) as Promise<CleaningOrder>;
+}
+
 export function fetchStatusConsole(
   session: AuthSession,
   view: "private" | "common",
@@ -580,6 +591,7 @@ export type DutyLog = {
   body: string;
   created_at: string;
   author_id: string;
+  author_name?: string;
 };
 
 export type IncidentRow = {
