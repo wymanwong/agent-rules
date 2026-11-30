@@ -13,7 +13,7 @@ import {
   RoomIndicator,
   StatusConsole,
 } from "./cleaning";
-import { DndMurConsole, JobsAndPush, LostFoundPanel } from "./dailyOps";
+import { CourtesyCallScreen, DndMurConsole, JobsAndPush, LostFoundPanel } from "./dailyOps";
 import { LocationMaster, RoomStatusMaster } from "./masters";
 import { ConciergeScreen, FmScreen, MapScreen } from "./fm";
 import { MatrixScreen } from "./matrix";
@@ -29,6 +29,7 @@ type View =
   | "room-indicator"
   | "dnd-mur"
   | "jobs"
+  | "courtesy"
   | "lost-found"
   | "matrix"
   | "fm"
@@ -54,6 +55,7 @@ const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
     items: [
       ["dnd-mur", "DND / MUR"],
       ["jobs", "Jobs"],
+      ["courtesy", "Courtesy"],
       ["lost-found", "Lost & Found"],
       ["matrix", "Matrix"],
     ],
@@ -262,6 +264,7 @@ export function App() {
         {view === "room-indicator" ? <RoomIndicator session={session} /> : null}
         {view === "dnd-mur" ? <DndMurConsole session={session} /> : null}
         {view === "jobs" ? <JobsAndPush session={session} /> : null}
+        {view === "courtesy" ? <CourtesyCallScreen session={session} /> : null}
         {view === "lost-found" ? <LostFoundPanel session={session} /> : null}
         {view === "matrix" ? <MatrixScreen session={session} /> : null}
         {view === "fm" ? <FmScreen session={session} /> : null}

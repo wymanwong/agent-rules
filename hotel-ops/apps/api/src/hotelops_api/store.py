@@ -193,6 +193,18 @@ class IncidentCase:
 
 
 @dataclass
+class MeterReading:
+    id: str
+    property_id: PropertyId
+    meter_name: str
+    location_id: LocationId | None
+    reading: float
+    unit: str
+    recorded_at: datetime
+    recorded_by: UserId
+
+
+@dataclass
 class SavedReport:
     id: str
     property_id: PropertyId
@@ -303,6 +315,7 @@ class Store:
         self.tasksheets: dict[tuple[PropertyId, date, UserId], Tasksheet] = {}
         self.saved_reports: dict[str, SavedReport] = {}
         self.chat_messages: list[ChatMessage] = []
+        self.meter_readings: dict[str, MeterReading] = {}
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -316,6 +329,7 @@ class Store:
         self._inc_seq = 0
         self._saved_report_seq = 0
         self._chat_seq = 0
+        self._meter_seq = 0
 
     def seed(self, password_hash: str) -> None:
         self.properties.clear()
@@ -343,6 +357,7 @@ class Store:
         self.tasksheets.clear()
         self.saved_reports.clear()
         self.chat_messages.clear()
+        self.meter_readings.clear()
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -356,6 +371,7 @@ class Store:
         self._inc_seq = 0
         self._saved_report_seq = 0
         self._chat_seq = 0
+        self._meter_seq = 0
 
         p1 = Property(id=PropertyId("prop-harbour"), name="Harbour Tower")
         p2 = Property(id=PropertyId("prop-garden"), name="Garden Wing")
@@ -450,6 +466,29 @@ class Store:
             next_due=due,
         )
         self.pm_orders[pm.id] = pm
+        self._mo_seq += 1
+        if loc is not None:
+            mo = MaintenanceOrder(
+                id=MaintenanceOrderId(f"mo-{property_id}-{self._mo_seq}"),
+                property_id=property_id,
+                location_id=loc.id,
+                title="Seed HVAC inspection",
+                status=MaintenanceOrderStatus.OPEN,
+                photo_url=None,
+                created_at=datetime.now(UTC),
+            )
+            self.maintenance_orders[mo.id] = mo
+        self._meter_seq += 1
+        self.meter_readings[f"meter-{property_id}-{self._meter_seq}"] = MeterReading(
+            id=f"meter-{property_id}-{self._meter_seq}",
+            property_id=property_id,
+            meter_name="Main water",
+            location_id=loc.id if loc else None,
+            reading=1042.5,
+            unit="m3",
+            recorded_at=datetime.now(UTC) - timedelta(days=1),
+            recorded_by=UserId("user-supervisor"),
+        )
 
     def _seed_matrix(self, property_id: PropertyId) -> None:
         # Tower A floors → attendant; Tower B floors fall through to round-robin.
@@ -999,6 +1038,52 @@ class Store:
         order.status = MaintenanceOrderStatus.IN_PROGRESS
         order.started_at = datetime.now(UTC)
         return order
+
+    def complete_maintenance(
+        self, order_id: MaintenanceOrderId, property_id: PropertyId
+    ) -> MaintenanceOrder:
+        order = self.maintenance_orders.get(order_id)
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        if order.status != MaintenanceOrderStatus.IN_PROGRESS:
+            raise ValueError("maintenance order must be in progress")
+        order.status = MaintenanceOrderStatus.COMPLETE
+        return order
+
+    def meter_readings_for(self, property_id: PropertyId) -> list[MeterReading]:
+        return sorted(
+            (m for m in self.meter_readings.values() if m.property_id == property_id),
+            key=lambda m: m.recorded_at,
+            reverse=True,
+        )
+
+    def add_meter_reading(
+        self,
+        *,
+        property_id: PropertyId,
+        meter_name: str,
+        reading: float,
+        unit: str,
+        recorded_by: UserId,
+        location_id: LocationId | None = None,
+    ) -> MeterReading:
+        if location_id is not None:
+            loc = self.locations.get(location_id)
+            if loc is None or loc.property_id != property_id:
+                raise ValueError("location not in property")
+        self._meter_seq += 1
+        row = MeterReading(
+            id=f"meter-{property_id}-{self._meter_seq}",
+            property_id=property_id,
+            meter_name=meter_name.strip(),
+            location_id=location_id,
+            reading=reading,
+            unit=unit.strip() or "unit",
+            recorded_at=datetime.now(UTC),
+            recorded_by=recorded_by,
+        )
+        self.meter_readings[row.id] = row
+        return row
 
     def patterns_for(self, property_id: PropertyId) -> list[MatrixPattern]:
         return list(self.matrix_patterns.get(property_id, []))

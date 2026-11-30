@@ -47,6 +47,8 @@ pnpm typecheck
 pnpm build:web
 ```
 
+PR-13 FM depth: MO listing (create/start/complete), inventory loan, assets, meter readings, and Courtesy Call screen (jobs with `courtesy_call`).
+
 ### Single-port (PR-12)
 
 Build the web app, then run the API — it serves `apps/web/dist` on the same origin:
