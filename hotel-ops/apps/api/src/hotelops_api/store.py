@@ -991,6 +991,38 @@ class Store:
         job.last_push_at = datetime.now(UTC)
         return job
 
+    def start_job(self, job_id: JobOrderId, property_id: PropertyId) -> JobOrder:
+        job = self.job_orders.get(job_id)
+        if job is None or job.property_id != property_id:
+            raise KeyError(job_id)
+        if job.status not in {JobOrderStatus.OPEN, JobOrderStatus.PENDING}:
+            raise ValueError(f"cannot start from {job.status.value}")
+        job.status = JobOrderStatus.IN_PROGRESS
+        return job
+
+    def complete_job(self, job_id: JobOrderId, property_id: PropertyId) -> JobOrder:
+        job = self.job_orders.get(job_id)
+        if job is None or job.property_id != property_id:
+            raise KeyError(job_id)
+        if job.status == JobOrderStatus.COMPLETE:
+            return job
+        job.status = JobOrderStatus.COMPLETE
+        return job
+
+    def complete_concierge(self, order_id: str, property_id: PropertyId) -> ConciergeOrder:
+        order = self.concierge_orders.get(ConciergeOrderId(order_id))
+        if order is None or order.property_id != property_id:
+            raise KeyError(order_id)
+        order.status = ConciergeStatus.COMPLETE
+        return order
+
+    def claim_lost_found(self, item_id: str, property_id: PropertyId) -> LostFoundItem:
+        item = self.lost_found.get(LostFoundId(item_id))
+        if item is None or item.property_id != property_id:
+            raise KeyError(item_id)
+        item.status = LostFoundStatus.CLAIMED
+        return item
+
     def register_device(
         self, *, device_id: str, user_id: UserId, property_id: PropertyId, platform: str
     ) -> DeviceRegistration:

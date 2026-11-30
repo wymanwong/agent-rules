@@ -75,7 +75,7 @@ async def lifespan(_app: FastAPI):
         save_store(store)
 
 
-app = FastAPI(title="HotelOps API", version="0.15.0", lifespan=lifespan)
+app = FastAPI(title="HotelOps API", version="0.16.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8081", "http://localhost:8081"],

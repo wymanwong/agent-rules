@@ -128,6 +128,34 @@ def pending_job(
     return _job_out(job)
 
 
+@router.post("/jobs/{job_id}/start")
+def start_job(
+    job_id: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> JobOrderOut:
+    try:
+        job = store.start_job(JobOrderId(job_id), property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="job not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _job_out(job)
+
+
+@router.post("/jobs/{job_id}/complete")
+def complete_job(
+    job_id: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> JobOrderOut:
+    try:
+        job = store.complete_job(JobOrderId(job_id), property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="job not found") from exc
+    return _job_out(job)
+
+
 @router.get("/lost-found")
 def list_lost_found(
     _user: User = Depends(require_user),
@@ -160,6 +188,26 @@ def create_lost_found(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return LostFoundOut(
+        id=item.id,
+        property_id=item.property_id,
+        location_id=str(item.location_id) if item.location_id else None,
+        description=item.description,
+        status=item.status,
+        created_at=item.created_at.isoformat(),
+    )
+
+
+@router.post("/lost-found/{item_id}/claim")
+def claim_lost_found(
+    item_id: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> LostFoundOut:
+    try:
+        item = store.claim_lost_found(item_id, property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="item not found") from exc
     return LostFoundOut(
         id=item.id,
         property_id=item.property_id,

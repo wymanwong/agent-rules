@@ -239,6 +239,30 @@ export function markJobPending(session: AuthSession, jobId: string): Promise<Job
   return authed(session, `/api/jobs/${jobId}/pending`, { method: "POST" }) as Promise<JobOrder>;
 }
 
+export function startJob(session: AuthSession, jobId: string): Promise<JobOrder> {
+  return authed(session, `/api/jobs/${encodeURIComponent(jobId)}/start`, {
+    method: "POST",
+  }) as Promise<JobOrder>;
+}
+
+export function completeJob(session: AuthSession, jobId: string): Promise<JobOrder> {
+  return authed(session, `/api/jobs/${encodeURIComponent(jobId)}/complete`, {
+    method: "POST",
+  }) as Promise<JobOrder>;
+}
+
+export function claimLostFound(session: AuthSession, itemId: string): Promise<LostFound> {
+  return authed(session, `/api/lost-found/${encodeURIComponent(itemId)}/claim`, {
+    method: "POST",
+  }) as Promise<LostFound>;
+}
+
+export function completeConcierge(session: AuthSession, orderId: string): Promise<ConciergeOrder> {
+  return authed(session, `/api/concierge/orders/${encodeURIComponent(orderId)}/complete`, {
+    method: "POST",
+  }) as Promise<ConciergeOrder>;
+}
+
 export function fetchLostFound(session: AuthSession): Promise<LostFound[]> {
   return authed(session, "/api/lost-found") as Promise<LostFound[]>;
 }

@@ -280,6 +280,28 @@ def create_concierge(
     )
 
 
+@router.post("/api/concierge/orders/{order_id}/complete")
+def complete_concierge(
+    order_id: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> ConciergeOut:
+    try:
+        order = store.complete_concierge(order_id, property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found") from exc
+    return ConciergeOut(
+        id=order.id,
+        order_number=order.order_number,
+        kind=order.kind,
+        guest_name=order.guest_name,
+        description=order.description,
+        status=order.status,
+        location_id=str(order.location_id) if order.location_id else None,
+        created_at=order.created_at.isoformat(),
+    )
+
+
 @router.get("/api/duty/log")
 def list_duty(
     _user: User = Depends(require_user),

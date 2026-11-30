@@ -10,6 +10,7 @@ import {
   MeterReading,
   PmCalendar,
   PmOrder,
+  completeConcierge,
   completeMaintenanceOrder,
   completePmOrder,
   createConcierge,
@@ -516,8 +517,32 @@ export function ConciergeScreen({ session }: { session: AuthSession }) {
       {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <ul style={{ listStyle: "none", padding: 0 }}>
         {orders.map((o) => (
-          <li key={o.id} style={{ padding: "0.45rem 0", borderBottom: "1px solid var(--color-border)" }}>
-            {o.order_number} · {o.kind} · {o.guest_name} · {o.description} · {o.status}
+          <li
+            key={o.id}
+            style={{
+              padding: "0.45rem 0",
+              borderBottom: "1px solid var(--color-border)",
+              display: "flex",
+              justifyContent: "space-between",
+              gap: "0.75rem",
+              alignItems: "center",
+            }}
+          >
+            <span>
+              {o.order_number} · {o.kind} · {o.guest_name} · {o.description} · {o.status}
+            </span>
+            {o.status !== "COMPLETE" ? (
+              <button
+                type="button"
+                style={buttonStyle}
+                onClick={async () => {
+                  await completeConcierge(session, o.id);
+                  await reload();
+                }}
+              >
+                Complete
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>
