@@ -1384,6 +1384,64 @@ class Store:
         self.pm_orders[pm.id] = pm
         return pm
 
+    def complete_pm(self, pm_id: str, property_id: PropertyId, *, done_on: date | None = None) -> PmOrder:
+        pm = self.pm_orders.get(PmOrderId(pm_id))
+        if pm is None or pm.property_id != property_id:
+            raise KeyError(pm_id)
+        done = done_on or date.today()
+        pm.last_done = done
+        pm.next_due = next_due(done, interval_days=pm.interval_days, today=done)
+        return pm
+
+    def pm_calendar(self, property_id: PropertyId, *, year: int, month: int) -> dict:
+        from calendar import monthrange
+
+        if month < 1 or month > 12:
+            raise ValueError("month out of range")
+        days_in_month = monthrange(year, month)[1]
+        by_day: dict[str, list[dict[str, str]]] = {f"{year:04d}-{month:02d}-{d:02d}": [] for d in range(1, days_in_month + 1)}
+        for pm in self.pm_orders_for(property_id):
+            if pm.next_due.year != year or pm.next_due.month != month:
+                continue
+            key = pm.next_due.isoformat()
+            asset = self.assets.get(pm.asset_id)
+            by_day.setdefault(key, []).append(
+                {
+                    "id": str(pm.id),
+                    "title": pm.title,
+                    "asset_name": asset.name if asset else str(pm.asset_id),
+                }
+            )
+        return {"year": year, "month": month, "days": by_day}
+
+    def close_incident(self, incident_id: str, property_id: PropertyId) -> IncidentCase:
+        case = self.incidents.get(IncidentId(incident_id))
+        if case is None or case.property_id != property_id:
+            raise KeyError(incident_id)
+        case.status = IncidentStatus.CLOSED
+        return case
+
+    def cleaning_dashboard(self, property_id: PropertyId, *, work_date: date | None = None) -> dict:
+        work_date = work_date or date.today()
+        counts: dict[str, int] = {s.value: 0 for s in CleaningOrderStatus}
+        for order in self.cleaning_orders.values():
+            if order.property_id != property_id:
+                continue
+            if order.created_at.date() != work_date:
+                continue
+            counts[order.status.value] = counts.get(order.status.value, 0) + 1
+        open_total = sum(
+            counts.get(s.value, 0)
+            for s in (CleaningOrderStatus.OPEN, CleaningOrderStatus.IN_PROGRESS, CleaningOrderStatus.PAUSED)
+        )
+        return {
+            "work_date": work_date.isoformat(),
+            "by_status": counts,
+            "open_total": open_total,
+            "completed": counts.get(CleaningOrderStatus.COMPLETE.value, 0),
+            "dnd_active": len(self.dnd_mur_rows(property_id, filter_mode="dnd_exceeded")),
+        }
+
     def create_concierge(
         self,
         *,

@@ -14,6 +14,7 @@ from hotelops_api.domain import (
 from hotelops_api.pm_schedule import is_due
 from hotelops_api.schemas import (
     AssetOut,
+    CleaningDashboardOut,
     ConciergeCreate,
     ConciergeOut,
     DutyLogCreate,
@@ -26,6 +27,7 @@ from hotelops_api.schemas import (
     MapOverlayOut,
     MeterReadingCreate,
     MeterReadingOut,
+    PmCalendarOut,
     PmOrderCreate,
     PmOrderOut,
 )
@@ -160,6 +162,73 @@ def create_pm(
         last_done=pm.last_done.isoformat() if pm.last_done else None,
         next_due=pm.next_due.isoformat(),
         due=is_due(pm.next_due),
+    )
+
+
+@router.post("/api/fm/pm/{pm_id}/complete")
+def complete_pm(
+    pm_id: str,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN, Role.ATTENDANT)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> PmOrderOut:
+    try:
+        pm = store.complete_pm(pm_id, property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="pm not found") from exc
+    asset = store.assets[pm.asset_id]
+    return PmOrderOut(
+        id=pm.id,
+        asset_id=pm.asset_id,
+        asset_name=asset.name,
+        title=pm.title,
+        interval_days=pm.interval_days,
+        last_done=pm.last_done.isoformat() if pm.last_done else None,
+        next_due=pm.next_due.isoformat(),
+        due=is_due(pm.next_due),
+    )
+
+
+@router.get("/api/fm/pm/calendar")
+def pm_calendar(
+    year: int | None = Query(default=None),
+    month: int | None = Query(default=None),
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> PmCalendarOut:
+    today = date.today()
+    y = year or today.year
+    m = month or today.month
+    try:
+        payload = store.pm_calendar(property_id, year=y, month=m)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return PmCalendarOut(**payload)
+
+
+@router.get("/api/dashboard/cleaning")
+def cleaning_dashboard(
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> CleaningDashboardOut:
+    return CleaningDashboardOut(**store.cleaning_dashboard(property_id))
+
+
+@router.post("/api/duty/incidents/{incident_id}/close")
+def close_incident(
+    incident_id: str,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> IncidentOut:
+    try:
+        case = store.close_incident(incident_id, property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found") from exc
+    return IncidentOut(
+        id=case.id,
+        title=case.title,
+        status=case.status,
+        notes=case.notes,
+        created_at=case.created_at.isoformat(),
     )
 
 

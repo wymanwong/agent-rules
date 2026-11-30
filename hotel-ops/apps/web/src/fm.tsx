@@ -8,13 +8,16 @@ import {
   MaintenanceOrder,
   MapOverlay,
   MeterReading,
+  PmCalendar,
   PmOrder,
   completeMaintenanceOrder,
+  completePmOrder,
   createConcierge,
   createDutyLog,
   createIncident,
   createMaintenanceOrder,
   createMeterReading,
+  createPmOrder,
   fetchAssets,
   fetchConcierge,
   fetchInventory,
@@ -24,29 +27,46 @@ import {
   fetchMapOverlay,
   fetchMeters,
   fetchPmAll,
+  fetchPmCalendar,
   fetchPmDue,
   loanInventory,
   startMaintenanceOrder,
 } from "./api";
 
-type FmTab = "pm" | "mo" | "inventory" | "assets" | "meters";
+type FmTab = "pm" | "calendar" | "mo" | "inventory" | "assets" | "meters";
+
+const ROOM_STATUS_FILL: Record<string, string> = {
+  OC: "#1d4ed8",
+  OD: "#b45309",
+  OI: "#7c3aed",
+  VC: "#15803d",
+  VD: "#ca8a04",
+  VI: "#0f766e",
+  OO: "#64748b",
+  OS: "#be123c",
+  PU: "#0369a1",
+};
 
 export function FmScreen({ session }: { session: AuthSession }) {
   const [tab, setTab] = useState<FmTab>("pm");
   const [pm, setPm] = useState<PmOrder[]>([]);
+  const [calendar, setCalendar] = useState<PmCalendar | null>(null);
   const [mos, setMos] = useState<MaintenanceOrder[]>([]);
   const [inventory, setInventory] = useState<InventoryRow[]>([]);
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [meters, setMeters] = useState<MeterReading[]>([]);
   const [locationId, setLocationId] = useState("");
+  const [assetId, setAssetId] = useState("");
+  const [pmTitle, setPmTitle] = useState("Filter change");
   const [moTitle, setMoTitle] = useState("AC not cooling");
   const [meterName, setMeterName] = useState("Main water");
   const [meterValue, setMeterValue] = useState("1050");
   const [error, setError] = useState<string | null>(null);
 
   async function reload() {
-    const [pmRows, moRows, invRows, assetRows, meterRows, locations] = await Promise.all([
+    const [pmRows, cal, moRows, invRows, assetRows, meterRows, locations] = await Promise.all([
       tab === "pm" ? fetchPmDue(session) : fetchPmAll(session),
+      fetchPmCalendar(session),
       fetchMaintenanceOrders(session),
       fetchInventory(session),
       fetchAssets(session),
@@ -54,11 +74,13 @@ export function FmScreen({ session }: { session: AuthSession }) {
       fetchLocations(session),
     ]);
     setPm(pmRows);
+    setCalendar(cal);
     setMos(moRows);
     setInventory(invRows);
     setAssets(assetRows);
     setMeters(meterRows);
     if (!locationId && locations[0]) setLocationId(locations[0].id);
+    if (!assetId && assetRows[0]) setAssetId(assetRows[0].id);
   }
 
   useEffect(() => {
@@ -80,6 +102,7 @@ export function FmScreen({ session }: { session: AuthSession }) {
         {(
           [
             ["pm", "PM due"],
+            ["calendar", "PM calendar"],
             ["mo", "MO listing"],
             ["inventory", "Inventory"],
             ["assets", "Assets"],
@@ -100,34 +123,130 @@ export function FmScreen({ session }: { session: AuthSession }) {
       {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
 
       {tab === "pm" ? (
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
-          <thead>
-            <tr>
-              {["Asset", "Task", "Next due", "Due?"].map((h) => (
-                <th key={h} style={thStyle}>
-                  {h}
-                </th>
+        <>
+          <form
+            className="ho-toolbar"
+            onSubmit={async (event: FormEvent) => {
+              event.preventDefault();
+              setError(null);
+              try {
+                await createPmOrder(session, {
+                  asset_id: assetId,
+                  title: pmTitle,
+                  interval_days: 30,
+                });
+                await reload();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Create PM failed");
+              }
+            }}
+          >
+            <select
+              className="ho-select"
+              value={assetId}
+              onChange={(e) => setAssetId(e.target.value)}
+              style={{ minWidth: "10rem" }}
+            >
+              {assets.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {pm.map((row) => (
-              <tr key={row.id}>
-                <td style={tdStyle}>{row.asset_name}</td>
-                <td style={tdStyle}>{row.title}</td>
-                <td style={tdStyle}>{row.next_due}</td>
-                <td style={tdStyle}>{row.due ? "Yes" : "No"}</td>
-              </tr>
-            ))}
-            {pm.length === 0 ? (
+            </select>
+            <input
+              value={pmTitle}
+              onChange={(e) => setPmTitle(e.target.value)}
+              style={{ ...inputStyle, minWidth: "12rem" }}
+            />
+            <button type="submit" className="ho-btn ho-btn-primary">
+              Create PM
+            </button>
+          </form>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
+            <thead>
               <tr>
-                <td style={tdStyle} colSpan={4}>
-                  No PM items
-                </td>
+                {["Asset", "Task", "Next due", "Due?", ""].map((h) => (
+                  <th key={h || "a"} style={thStyle}>
+                    {h}
+                  </th>
+                ))}
               </tr>
-            ) : null}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {pm.map((row) => (
+                <tr key={row.id}>
+                  <td style={tdStyle}>{row.asset_name}</td>
+                  <td style={tdStyle}>{row.title}</td>
+                  <td style={tdStyle}>{row.next_due}</td>
+                  <td style={tdStyle}>{row.due ? "Yes" : "No"}</td>
+                  <td style={tdStyle}>
+                    {row.due ? (
+                      <button
+                        type="button"
+                        style={buttonStyle}
+                        onClick={async () => {
+                          setError(null);
+                          try {
+                            await completePmOrder(session, row.id);
+                            await reload();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Complete failed");
+                          }
+                        }}
+                      >
+                        Complete
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+              {pm.length === 0 ? (
+                <tr>
+                  <td style={tdStyle} colSpan={5}>
+                    No PM items
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </>
+      ) : null}
+
+      {tab === "calendar" && calendar ? (
+        <div>
+          <p className="ho-muted">
+            {calendar.year}-{String(calendar.month).padStart(2, "0")} · PM due matrix
+          </p>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+              gap: "0.35rem",
+            }}
+          >
+            {Object.entries(calendar.days).map(([day, items]) => (
+              <div
+                key={day}
+                style={{
+                  border: "1px solid var(--color-border)",
+                  borderRadius: 8,
+                  padding: "0.35rem",
+                  minHeight: 64,
+                  background: items.length ? "var(--color-muted)" : "transparent",
+                  fontSize: "0.75rem",
+                }}
+              >
+                <div style={{ fontWeight: 600 }}>{day.slice(-2)}</div>
+                {items.slice(0, 3).map((item) => (
+                  <div key={item.id} className="ho-muted">
+                    {item.asset_name}: {item.title}
+                  </div>
+                ))}
+                {items.length > 3 ? <div>+{items.length - 3} more</div> : null}
+              </div>
+            ))}
+          </div>
+        </div>
       ) : null}
 
       {tab === "mo" ? (
@@ -492,13 +611,28 @@ export function MapScreen({ session }: { session: AuthSession }) {
           <svg viewBox="0 0 320 220" width="100%" style={{ maxWidth: 640, background: "var(--color-surface-deep)", borderRadius: 8 }}>
             {overlay.cells.map((cell) => (
               <g key={cell.location_id}>
-                <rect x={cell.x} y={cell.y} width={28} height={22} rx={3} fill="#2563eb" opacity={0.85} />
+                <rect
+                  x={cell.x}
+                  y={cell.y}
+                  width={28}
+                  height={22}
+                  rx={3}
+                  fill={ROOM_STATUS_FILL[cell.room_status_code ?? ""] ?? "#475569"}
+                  opacity={0.9}
+                >
+                  <title>
+                    {cell.name} · {cell.room_status_code ?? "—"}
+                  </title>
+                </rect>
                 <text x={cell.x + 14} y={cell.y + 14} textAnchor="middle" fill="#ffffff" fontSize="8">
                   {cell.name.slice(-3)}
                 </text>
               </g>
             ))}
           </svg>
+          <p className="ho-muted" style={{ marginTop: "0.75rem" }}>
+            Room tiles tint by status code (OC/OD/OI/VC/VD/VI/OO/OS/PU)
+          </p>
         </>
       ) : null}
     </section>
