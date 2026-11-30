@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { enqueue, parseQueue, peekReady, serializeQueue } from "./offlineQueue";
+import {
+  acknowledge,
+  enqueue,
+  markAttempt,
+  parseQueue,
+  peekReady,
+  serializeQueue,
+  toSyncPayload,
+} from "./offlineQueue";
 
 describe("offlineQueue serializer", () => {
   it("round-trips empty and populated queues", () => {
@@ -35,5 +43,25 @@ describe("offlineQueue serializer", () => {
     );
     expect(peekReady(q)?.order_id).toBe("a");
     expect(q).toHaveLength(2);
+  });
+
+  it("builds sync payload and acknowledges idempotently", () => {
+    const now = new Date("2026-11-30T00:00:00.000Z");
+    const q = enqueue([], { order_id: "co-9", action: "complete", now });
+    const payload = toSyncPayload(q);
+    expect(payload).toEqual([
+      { client_id: `oq-${now.getTime()}-1`, order_id: "co-9", action: "complete" },
+    ]);
+    const after = acknowledge(q, [payload[0].client_id]);
+    expect(after).toEqual([]);
+    // re-ack empty stays empty
+    expect(acknowledge(after, [payload[0].client_id])).toEqual([]);
+  });
+
+  it("increments attempts on failed flush", () => {
+    const now = new Date("2026-11-30T00:00:00.000Z");
+    const q = enqueue([], { order_id: "co-9", action: "start", now });
+    const next = markAttempt(q, q[0].id);
+    expect(next[0].attempts).toBe(1);
   });
 });

@@ -8,6 +8,9 @@ FloorId = NewType("FloorId", str)
 LocationId = NewType("LocationId", str)
 CleaningOrderId = NewType("CleaningOrderId", str)
 CleaningServiceId = NewType("CleaningServiceId", str)
+JobOrderId = NewType("JobOrderId", str)
+LostFoundId = NewType("LostFoundId", str)
+MaintenanceOrderId = NewType("MaintenanceOrderId", str)
 
 
 class Role(StrEnum):
@@ -60,3 +63,22 @@ class StayStatus(StrEnum):
     OCCUPIED = "OCCUPIED"
     ARRIVAL = "ARRIVAL"
     DEPARTURE = "DEPARTURE"
+
+
+class JobOrderStatus(StrEnum):
+    OPEN = "OPEN"
+    PENDING = "PENDING"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETE = "COMPLETE"
+
+
+class LostFoundStatus(StrEnum):
+    OPEN = "OPEN"
+    CLAIMED = "CLAIMED"
+    CLOSED = "CLOSED"
+
+
+class MaintenanceOrderStatus(StrEnum):
+    OPEN = "OPEN"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETE = "COMPLETE"

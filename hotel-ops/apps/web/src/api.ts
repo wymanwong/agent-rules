@@ -169,3 +169,91 @@ export function fetchRoomIndicator(
     `/api/cleaning/room-indicator?page=${page}&page_size=${pageSize}`,
   ) as Promise<RoomIndicatorPage>;
 }
+
+export type DndMurRow = {
+  location_id: string;
+  location_name: string;
+  building_name: string;
+  floor_name: string;
+  dnd_activated_at: string | null;
+  mur_activated_at: string | null;
+  dnd_minutes: number | null;
+  mur_minutes: number | null;
+  dnd_exceeded: boolean;
+  mur_exceeded: boolean;
+};
+
+export type JobOrder = {
+  id: string;
+  order_number: string;
+  location_name: string;
+  title: string;
+  status: string;
+  courtesy_call: boolean;
+};
+
+export type LostFound = {
+  id: string;
+  description: string;
+  status: string;
+  location_id: string | null;
+};
+
+export type PushMessage = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  created_at: string;
+};
+
+export function fetchDndMur(
+  session: AuthSession,
+  filter: "all" | "active" | "dnd_exceeded" | "mur_exceeded",
+): Promise<DndMurRow[]> {
+  return authed(session, `/api/dnd-mur?filter=${filter}&threshold_minutes=30`) as Promise<DndMurRow[]>;
+}
+
+export function fetchJobs(session: AuthSession): Promise<JobOrder[]> {
+  return authed(session, "/api/jobs") as Promise<JobOrder[]>;
+}
+
+export function createJob(
+  session: AuthSession,
+  body: { location_id: string; title: string; courtesy_call?: boolean; due_in_minutes?: number },
+): Promise<JobOrder> {
+  return authed(session, "/api/jobs", { method: "POST", body: JSON.stringify(body) }) as Promise<JobOrder>;
+}
+
+export function markJobPending(session: AuthSession, jobId: string): Promise<JobOrder> {
+  return authed(session, `/api/jobs/${jobId}/pending`, { method: "POST" }) as Promise<JobOrder>;
+}
+
+export function fetchLostFound(session: AuthSession): Promise<LostFound[]> {
+  return authed(session, "/api/lost-found") as Promise<LostFound[]>;
+}
+
+export function createLostFound(
+  session: AuthSession,
+  body: { description: string; location_id?: string },
+): Promise<LostFound> {
+  return authed(session, "/api/lost-found", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }) as Promise<LostFound>;
+}
+
+export function fetchPushInbox(session: AuthSession): Promise<PushMessage[]> {
+  return authed(session, "/api/push/inbox") as Promise<PushMessage[]>;
+}
+
+export function registerPushDevice(session: AuthSession, deviceId: string): Promise<unknown> {
+  return authed(session, "/api/push/devices", {
+    method: "POST",
+    body: JSON.stringify({ device_id: deviceId, platform: "stub" }),
+  });
+}
+
+export function tickPush(session: AuthSession): Promise<PushMessage[]> {
+  return authed(session, "/api/push/tick", { method: "POST" }) as Promise<PushMessage[]>;
+}

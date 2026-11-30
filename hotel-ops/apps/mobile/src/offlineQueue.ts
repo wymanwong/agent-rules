@@ -63,7 +63,35 @@ export function enqueue(
   return [...items, next];
 }
 
-/** Sync against the server is deferred to PR-07; serializer stays ready. */
 export function peekReady(items: OfflineQueueItem[]): OfflineQueueItem | null {
   return items[0] ?? null;
+}
+
+export type SyncPayloadItem = {
+  client_id: string;
+  order_id: string;
+  action: OfflineAction;
+};
+
+export function toSyncPayload(items: OfflineQueueItem[]): SyncPayloadItem[] {
+  return items.map((item) => ({
+    client_id: item.id,
+    order_id: item.order_id,
+    action: item.action,
+  }));
+}
+
+/** Drop items whose client_id was acknowledged (applied or replayed). */
+export function acknowledge(
+  items: OfflineQueueItem[],
+  ackedClientIds: string[],
+): OfflineQueueItem[] {
+  const done = new Set(ackedClientIds);
+  return items.filter((item) => !done.has(item.id));
+}
+
+export function markAttempt(items: OfflineQueueItem[], clientId: string): OfflineQueueItem[] {
+  return items.map((item) =>
+    item.id === clientId ? { ...item, attempts: item.attempts + 1 } : item,
+  );
 }

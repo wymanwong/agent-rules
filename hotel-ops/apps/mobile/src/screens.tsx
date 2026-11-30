@@ -13,6 +13,7 @@ import {
 import { fetchMyOrders, fetchOrder, fetchRoomIndicator, orderAction } from "./api";
 import { playStatusCue } from "./audio";
 import { authenticate } from "./auth";
+import { flushOfflineQueue } from "./sync";
 import { colors } from "./theme";
 import type { AuthSession, CleaningOrder, RoomIndicatorItem } from "./types";
 
@@ -126,27 +127,41 @@ function MyOrdersScreen({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadMs, setLoadMs] = useState<number | null>(null);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+
+  async function reload() {
+    const started = performance.now();
+    setLoading(true);
+    try {
+      const rows = await fetchMyOrders(session);
+      setOrders(rows);
+      setLoadMs(performance.now() - started);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
-    const started = performance.now();
-    setLoading(true);
-    fetchMyOrders(session)
-      .then((rows) => {
-        if (cancelled) return;
-        setOrders(rows);
-        setLoadMs(performance.now() - started);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    reload().catch((err: unknown) => {
+      if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load");
+    });
     return () => {
       cancelled = true;
     };
   }, [session]);
+
+  async function onSync() {
+    setError(null);
+    setSyncNote(null);
+    try {
+      const result = await flushOfflineQueue(session);
+      setSyncNote(`Synced ${result.synced} · remaining ${result.remaining}`);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sync failed");
+    }
+  }
 
   return (
     <View style={styles.panel}>
@@ -155,6 +170,10 @@ function MyOrdersScreen({
         Today · assigned to you
         {loadMs != null ? ` · ${loadMs.toFixed(0)} ms` : ""}
       </Text>
+      <Pressable style={styles.chip} onPress={onSync}>
+        <Text style={styles.chipText}>Sync offline queue</Text>
+      </Pressable>
+      {syncNote ? <Text style={styles.ok}>{syncNote}</Text> : null}
       {error ? <Text style={styles.danger}>{error}</Text> : null}
       {loading ? <ActivityIndicator color={colors.text} /> : null}
       <FlatList
@@ -360,6 +379,7 @@ const styles = StyleSheet.create({
   muted: { color: colors.muted },
   mutedSmall: { color: colors.muted, fontSize: 12 },
   danger: { color: colors.danger },
+  ok: { color: colors.ok },
   input: {
     borderWidth: 1,
     borderColor: colors.border,

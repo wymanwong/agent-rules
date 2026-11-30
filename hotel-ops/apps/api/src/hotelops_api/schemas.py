@@ -1,6 +1,15 @@
 from pydantic import BaseModel, EmailStr, Field
 
-from hotelops_api.domain import CleaningOrderStatus, LocationKind, Role, RoomStatusCode, StayStatus
+from hotelops_api.domain import (
+    CleaningOrderStatus,
+    JobOrderStatus,
+    LocationKind,
+    LostFoundStatus,
+    MaintenanceOrderStatus,
+    Role,
+    RoomStatusCode,
+    StayStatus,
+)
 
 
 class AuthenticateRequest(BaseModel):
@@ -142,3 +151,113 @@ class RoomIndicatorRow(BaseModel):
     category: str
     room_status_code: RoomStatusCode | None
     stay_status: StayStatus
+
+
+class DndMurRow(BaseModel):
+    location_id: str
+    location_name: str
+    building_name: str
+    floor_name: str
+    dnd_activated_at: str | None
+    mur_activated_at: str | None
+    dnd_minutes: int | None
+    mur_minutes: int | None
+    dnd_exceeded: bool
+    mur_exceeded: bool
+
+
+class LocationSignalUpdate(BaseModel):
+    dnd: bool | None = None
+    mur: bool | None = None
+
+
+class JobOrderCreate(BaseModel):
+    location_id: str
+    title: str = Field(min_length=1, max_length=120)
+    assigned_to: str | None = None
+    courtesy_call: bool = False
+    due_in_minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+
+
+class JobOrderOut(BaseModel):
+    id: str
+    order_number: str
+    property_id: str
+    location_id: str
+    location_name: str
+    title: str
+    status: JobOrderStatus
+    assigned_to: str | None
+    courtesy_call: bool
+    created_at: str
+    due_at: str | None
+    pending_at: str | None
+
+
+class LostFoundCreate(BaseModel):
+    location_id: str | None = None
+    description: str = Field(min_length=1, max_length=240)
+
+
+class LostFoundOut(BaseModel):
+    id: str
+    property_id: str
+    location_id: str | None
+    description: str
+    status: LostFoundStatus
+    created_at: str
+
+
+class MaintenanceCreate(BaseModel):
+    location_id: str
+    title: str = Field(min_length=1, max_length=120)
+
+
+class MaintenanceOut(BaseModel):
+    id: str
+    property_id: str
+    location_id: str
+    title: str
+    status: MaintenanceOrderStatus
+    photo_url: str | None
+    created_at: str
+    started_at: str | None
+
+
+class MaintenanceStart(BaseModel):
+    photo_url: str | None = None
+
+
+class DeviceRegister(BaseModel):
+    device_id: str = Field(min_length=1, max_length=120)
+    platform: str = Field(default="stub", pattern="^(fcm|apns|stub)$")
+
+
+class PushOut(BaseModel):
+    id: str
+    kind: str
+    title: str
+    body: str
+    created_at: str
+    recipient_user_ids: list[str]
+
+
+class OfflineSyncItem(BaseModel):
+    client_id: str = Field(min_length=1, max_length=120)
+    order_id: str
+    action: str = Field(pattern="^(start|pause|resume|complete)$")
+
+
+class OfflineSyncRequest(BaseModel):
+    items: list[OfflineSyncItem] = Field(min_length=1)
+
+
+class OfflineSyncResultItem(BaseModel):
+    client_id: str
+    order_id: str
+    status: str
+    applied: bool
+
+
+class OfflineSyncResponse(BaseModel):
+    results: list[OfflineSyncResultItem]
