@@ -198,6 +198,26 @@ def create_lost_found(
     )
 
 
+@router.post("/lost-found/{item_id}/close")
+def close_lost_found(
+    item_id: str,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> LostFoundOut:
+    try:
+        item = store.close_lost_found(item_id, property_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="item not found") from exc
+    return LostFoundOut(
+        id=item.id,
+        property_id=item.property_id,
+        location_id=str(item.location_id) if item.location_id else None,
+        description=item.description,
+        status=item.status,
+        created_at=item.created_at.isoformat(),
+    )
+
+
 @router.post("/lost-found/{item_id}/claim")
 def claim_lost_found(
     item_id: str,

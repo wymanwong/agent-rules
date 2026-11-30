@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from hotelops_api.domain import (
     AssetId,
     FloorId,
+    IncidentStatus,
     InventoryItemId,
     LocationId,
     PropertyId,
@@ -99,6 +100,28 @@ def loan_item(
 ) -> InventoryOut:
     try:
         item = store.loan_inventory(InventoryItemId(item_id), property_id, body.quantity)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="item not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return InventoryOut(
+        id=item.id,
+        name=item.name,
+        quantity=item.quantity,
+        on_loan=item.on_loan,
+        available=item.quantity - item.on_loan,
+    )
+
+
+@router.post("/api/fm/inventory/{item_id}/return")
+def return_item(
+    item_id: str,
+    body: InventoryLoan,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN, Role.ATTENDANT)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> InventoryOut:
+    try:
+        item = store.return_inventory(InventoryItemId(item_id), property_id, body.quantity)
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="item not found") from exc
     except ValueError as exc:
@@ -211,6 +234,27 @@ def cleaning_dashboard(
     property_id: PropertyId = Depends(require_property_id),
 ) -> CleaningDashboardOut:
     return CleaningDashboardOut(**store.cleaning_dashboard(property_id))
+
+
+@router.post("/api/duty/incidents/{incident_id}/investigate")
+def investigate_incident(
+    incident_id: str,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> IncidentOut:
+    try:
+        case = store.set_incident_status(incident_id, property_id, IncidentStatus.INVESTIGATING)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="incident not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return IncidentOut(
+        id=case.id,
+        title=case.title,
+        status=case.status,
+        notes=case.notes,
+        created_at=case.created_at.isoformat(),
+    )
 
 
 @router.post("/api/duty/incidents/{incident_id}/close")

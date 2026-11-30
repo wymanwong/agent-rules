@@ -5,6 +5,7 @@ import {
   DashboardWidgets,
   closeIncident,
   createIncident,
+  investigateIncident,
   createDutyLog,
   fetchCleaningDashboard,
   fetchCleaningOrders,
@@ -214,18 +215,32 @@ export function IncidentsScreen({ session }: { session: AuthSession }) {
               <td style={tdStyle}>{row.status}</td>
               <td style={tdStyle}>{row.created_at.slice(0, 19)}</td>
               <td style={tdStyle}>
-                {row.status !== "CLOSED" ? (
-                  <button
-                    type="button"
-                    style={buttonStyle}
-                    onClick={async () => {
-                      await closeIncident(session, row.id);
-                      await reload();
-                    }}
-                  >
-                    Close
-                  </button>
-                ) : null}
+                <span style={{ display: "flex", gap: "0.3rem" }}>
+                  {row.status === "OPEN" ? (
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      onClick={async () => {
+                        await investigateIncident(session, row.id);
+                        await reload();
+                      }}
+                    >
+                      Investigate
+                    </button>
+                  ) : null}
+                  {row.status !== "CLOSED" ? (
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      onClick={async () => {
+                        await closeIncident(session, row.id);
+                        await reload();
+                      }}
+                    >
+                      Close
+                    </button>
+                  ) : null}
+                </span>
               </td>
             </tr>
           ))}

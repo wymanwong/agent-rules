@@ -33,16 +33,19 @@ async function authed(session: AuthSession, path: string, init?: RequestInit) {
 export function StaffDirectory({ session }: { session: AuthSession }) {
   const [rows, setRows] = useState<StaffMember[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState("new.attendant@example.com");
+  const [name, setName] = useState("New Attendant");
+  const [role, setRole] = useState("attendant");
+
+  async function reload() {
+    setRows((await authed(session, "/api/staff")) as StaffMember[]);
+  }
 
   useEffect(() => {
     let cancelled = false;
-    authed(session, "/api/staff")
-      .then((data) => {
-        if (!cancelled) setRows(data as StaffMember[]);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load staff");
-      });
+    reload().catch((err: unknown) => {
+      if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load staff");
+    });
     return () => {
       cancelled = true;
     };
@@ -52,6 +55,38 @@ export function StaffDirectory({ session }: { session: AuthSession }) {
     <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Staff directory</h2>
       <p className="ho-muted">People assigned to this property</p>
+      <form
+        className="ho-toolbar"
+        onSubmit={async (e: FormEvent) => {
+          e.preventDefault();
+          setError(null);
+          try {
+            await authed(session, "/api/staff", {
+              method: "POST",
+              body: JSON.stringify({
+                email,
+                display_name: name,
+                role,
+                password: "password",
+              }),
+            });
+            await reload();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Create failed");
+          }
+        }}
+      >
+        <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+        <input value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} />
+        <select className="ho-select" value={role} onChange={(e) => setRole(e.target.value)}>
+          <option value="attendant">attendant</option>
+          <option value="inspector">inspector</option>
+          <option value="supervisor">supervisor</option>
+        </select>
+        <button type="submit" className="ho-btn ho-btn-primary">
+          Add staff
+        </button>
+      </form>
       {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
