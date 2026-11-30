@@ -49,7 +49,7 @@ pnpm build:web
 
 PR-13 FM depth: MO listing (create/start/complete), inventory loan, assets, meter readings, and Courtesy Call screen (jobs with `courtesy_call`).
 
-Later stacked slices (ops suite → parity closeout): home dashboard widgets, duty/incidents, guest/posting/minibar/facility services, inspection checklist, extra report builders, PM calendar/complete, cleaning dashboard, staff directory + property settings, CO escalate, mobile jobs board, job start/complete, concierge complete, lost-found claim. Intentionally deferred: GraphQL and real FCM device push (inbox stub only).
+Later stacked slices (ops suite → parity closeout → GraphQL/FCM): home dashboard widgets, duty/incidents, guest/posting/minibar/facility services, inspection checklist, extra report builders, PM calendar/complete, cleaning dashboard, staff directory + property settings, CO escalate, mobile jobs board, job start/complete, concierge complete, lost-found claim, read-only GraphQL (`POST /api/graphql`), and FCM delivery when `FCM_SERVER_KEY` is set (otherwise inbox stub with `delivery_status`).
 
 ### Single-port (PR-12)
 

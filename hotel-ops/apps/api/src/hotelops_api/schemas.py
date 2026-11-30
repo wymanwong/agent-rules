@@ -263,6 +263,8 @@ class PushOut(BaseModel):
     body: str
     created_at: str
     recipient_user_ids: list[str]
+    delivery_status: str = "stub"
+    delivery_detail: str = ""
 
 
 class OfflineSyncItem(BaseModel):

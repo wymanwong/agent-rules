@@ -215,6 +215,9 @@ export type PushMessage = {
   title: string;
   body: string;
   created_at: string;
+  recipient_user_ids?: string[];
+  delivery_status?: string;
+  delivery_detail?: string;
 };
 
 export function fetchDndMur(

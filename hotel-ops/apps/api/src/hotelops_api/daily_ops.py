@@ -322,6 +322,8 @@ def tick_push(
             body=m.body,
             created_at=m.created_at.isoformat(),
             recipient_user_ids=[str(u) for u in m.recipient_user_ids],
+            delivery_status=m.delivery_status,
+            delivery_detail=m.delivery_detail,
         )
         for m in msgs
     ]
@@ -340,7 +342,27 @@ def push_inbox(
             body=m.body,
             created_at=m.created_at.isoformat(),
             recipient_user_ids=[str(u) for u in m.recipient_user_ids],
+            delivery_status=m.delivery_status,
+            delivery_detail=m.delivery_detail,
         )
         for m in store.push_messages
         if m.property_id == property_id
     ]
+
+
+@router.get("/push/status")
+def push_status(
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> dict:
+    from hotelops_api.fcm import fcm_server_key
+
+    devices = [d for d in store.devices.values() if d.property_id == property_id]
+    inbox = [m for m in store.push_messages if m.property_id == property_id]
+    return {
+        "fcm_configured": fcm_server_key() is not None,
+        "device_count": len(devices),
+        "fcm_device_count": len([d for d in devices if d.platform == "fcm"]),
+        "inbox_count": len(inbox),
+        "last_delivery_status": inbox[-1].delivery_status if inbox else None,
+    }
