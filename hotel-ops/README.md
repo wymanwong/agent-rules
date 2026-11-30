@@ -40,12 +40,24 @@ pnpm install
 pnpm --filter @hotelops/web dev
 ```
 
-Open the printed local URL. The root view shows `HotelOps`.
+Open the printed local URL. The root view shows `HotelOps`. Dev Vite talks to the API on `:8000`.
 
 ```bash
 pnpm typecheck
 pnpm build:web
 ```
+
+### Single-port (PR-12)
+
+Build the web app, then run the API — it serves `apps/web/dist` on the same origin:
+
+```bash
+pnpm build:web
+cd apps/api && source .venv/bin/activate
+HOTELOPS_DATA_PATH=./hotelops.db uvicorn hotelops_api.main:app --app-dir src --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000/`. Override the dist path with `HOTELOPS_WEB_DIST` if needed.
 
 ## Compose (when Docker is available)
 

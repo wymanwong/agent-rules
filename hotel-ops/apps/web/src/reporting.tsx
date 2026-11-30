@@ -1,7 +1,6 @@
 import { FormEvent, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { AuthSession } from "./auth";
-
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
+import { apiBase, wsBase } from "./config";
 
 const panel: CSSProperties = { padding: "1.25rem", maxWidth: 1100, margin: "0 auto" };
 const buttonStyle: CSSProperties = {
@@ -30,7 +29,7 @@ type ChatMsg = { id: string; display_name: string; body: string; created_at: str
 type ArchiveItem = { kind: string; id: string; label: string; status: string; created_at: string };
 
 async function authed(session: AuthSession, path: string, init?: RequestInit) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${apiBase()}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
@@ -101,7 +100,7 @@ export function ReportsScreen({ session }: { session: AuthSession }) {
           Save to My Reports
         </button>
         <a
-          href={`${API_BASE}/api/reports/${reportId}/export?fmt=pdf`}
+          href={`${apiBase()}/api/reports/${reportId}/export?fmt=pdf`}
           style={{ ...buttonStyle, textDecoration: "none", display: "inline-block" }}
           onClick={async (e) => {
             e.preventDefault();
@@ -114,7 +113,7 @@ export function ReportsScreen({ session }: { session: AuthSession }) {
           Export PDF
         </a>
         <a
-          href={`${API_BASE}/api/reports/${reportId}/export?fmt=csv`}
+          href={`${apiBase()}/api/reports/${reportId}/export?fmt=csv`}
           style={{ ...buttonStyle, textDecoration: "none", display: "inline-block" }}
           onClick={async (e) => {
             e.preventDefault();
@@ -189,9 +188,8 @@ export function MessengerScreen({ session }: { session: AuthSession }) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load chat");
       });
 
-    const wsBase = API_BASE.replace(/^http/, "ws");
     const ws = new WebSocket(
-      `${wsBase}/ws/messenger?token=${encodeURIComponent(session.token)}&property_id=${encodeURIComponent(session.property_id)}`,
+      `${wsBase()}/ws/messenger?token=${encodeURIComponent(session.token)}&property_id=${encodeURIComponent(session.property_id)}`,
     );
     wsRef.current = ws;
     ws.onopen = () => {
