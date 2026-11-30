@@ -71,10 +71,31 @@ def list_services(
 @router.get("/orders")
 def list_orders(
     tab: str = Query(default="today", pattern="^(today|open|closed)$"),
-    _user: User = Depends(require_user),
+    assigned_to: str | None = Query(default=None),
+    user: User = Depends(require_user),
     property_id: PropertyId = Depends(require_property_id),
 ) -> list[CleaningOrderOut]:
-    return [_order_out(o) for o in store.cleaning_orders_for(property_id, tab=tab)]
+    assignee: UserId | None = None
+    if assigned_to == "me":
+        assignee = UserId(user.id)
+    elif assigned_to:
+        assignee = UserId(assigned_to)
+    return [
+        _order_out(o)
+        for o in store.cleaning_orders_for(property_id, tab=tab, assigned_to=assignee)
+    ]
+
+
+@router.get("/orders/{order_id}")
+def get_order(
+    order_id: str,
+    _user: User = Depends(require_user),
+    property_id: PropertyId = Depends(require_property_id),
+) -> CleaningOrderOut:
+    order = store.cleaning_orders.get(CleaningOrderId(order_id))
+    if order is None or order.property_id != property_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="order not found")
+    return _order_out(order)
 
 
 @router.post("/orders", status_code=status.HTTP_201_CREATED)

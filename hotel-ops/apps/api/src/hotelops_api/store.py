@@ -362,9 +362,12 @@ class Store:
         property_id: PropertyId,
         *,
         tab: str = "today",
+        assigned_to: UserId | None = None,
     ) -> list[CleaningOrder]:
         today = date.today()
         orders = [o for o in self.cleaning_orders.values() if o.property_id == property_id]
+        if assigned_to is not None:
+            orders = [o for o in orders if o.assigned_to == assigned_to]
         if tab == "open":
             orders = [o for o in orders if o.status in {CleaningOrderStatus.OPEN, CleaningOrderStatus.IN_PROGRESS, CleaningOrderStatus.PAUSED}]
         elif tab == "closed":
