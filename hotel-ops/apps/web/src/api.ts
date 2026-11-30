@@ -211,6 +211,7 @@ export type JobOrder = {
   title: string;
   status: string;
   courtesy_call: boolean;
+  assigned_to?: string | null;
 };
 
 export type LostFound = {
@@ -229,6 +230,7 @@ export type PushMessage = {
   recipient_user_ids?: string[];
   delivery_status?: string;
   delivery_detail?: string;
+  read?: boolean;
 };
 
 export function fetchDndMur(
@@ -263,6 +265,34 @@ export function completeJob(session: AuthSession, jobId: string): Promise<JobOrd
   return authed(session, `/api/jobs/${encodeURIComponent(jobId)}/complete`, {
     method: "POST",
   }) as Promise<JobOrder>;
+}
+
+export function reassignJob(session: AuthSession, jobId: string, assignedTo: string): Promise<JobOrder> {
+  return authed(session, `/api/jobs/${encodeURIComponent(jobId)}/reassign`, {
+    method: "POST",
+    body: JSON.stringify({ assigned_to: assignedTo }),
+  }) as Promise<JobOrder>;
+}
+
+export function setStayStatus(
+  session: AuthSession,
+  locationId: string,
+  stayStatus: string,
+): Promise<{ id: string; stay_status: string }> {
+  return authed(session, `/api/locations/${encodeURIComponent(locationId)}/stay`, {
+    method: "PATCH",
+    body: JSON.stringify({ stay_status: stayStatus }),
+  }) as Promise<{ id: string; stay_status: string }>;
+}
+
+export function fetchStaff(session: AuthSession): Promise<Array<{ id: string; display_name: string; email: string; role: string }>> {
+  return authed(session, "/api/staff") as Promise<Array<{ id: string; display_name: string; email: string; role: string }>>;
+}
+
+export function markPushRead(session: AuthSession, pushId: string): Promise<PushMessage> {
+  return authed(session, `/api/push/${encodeURIComponent(pushId)}/read`, {
+    method: "POST",
+  }) as Promise<PushMessage>;
 }
 
 export function claimLostFound(session: AuthSession, itemId: string): Promise<LostFound> {

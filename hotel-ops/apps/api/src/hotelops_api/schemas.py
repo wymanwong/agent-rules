@@ -272,6 +272,7 @@ class PushOut(BaseModel):
     recipient_user_ids: list[str]
     delivery_status: str = "stub"
     delivery_detail: str = ""
+    read: bool = False
 
 
 class OfflineSyncItem(BaseModel):
@@ -443,6 +444,10 @@ class PasswordChange(BaseModel):
 
 class ReassignRequest(BaseModel):
     assigned_to: str
+
+
+class StayStatusUpdate(BaseModel):
+    stay_status: StayStatus
 
 
 class SearchHit(BaseModel):

@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from hotelops_api.domain import BuildingId, FloorId, PropertyId, Role, RoomStatusCode
+from hotelops_api.domain import BuildingId, FloorId, PropertyId, Role, RoomStatusCode, StayStatus
 from hotelops_api.schemas import (
     BuildingOut,
     FloorOut,
@@ -9,6 +9,7 @@ from hotelops_api.schemas import (
     LocationTreeOut,
     RoomStatusOut,
     RoomStatusUpdate,
+    StayStatusUpdate,
 )
 from hotelops_api.security import require_property_id, require_roles, require_user
 from hotelops_api.store import Location, User, store
@@ -90,6 +91,22 @@ def create_location(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return _location_out(location)
+
+
+@router.patch("/locations/{location_id}/stay")
+def update_stay(
+    location_id: str,
+    body: StayStatusUpdate,
+    _user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN, Role.ATTENDANT)),
+    property_id: PropertyId = Depends(require_property_id),
+) -> dict[str, str]:
+    try:
+        loc = store.set_stay_status(location_id, property_id, body.stay_status)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="location not found") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {"id": str(loc.id), "name": loc.name, "stay_status": loc.stay_status.value}
 
 
 @router.get("/room-status")

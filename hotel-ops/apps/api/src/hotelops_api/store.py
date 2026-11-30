@@ -259,6 +259,7 @@ class PushMessage:
     recipient_user_ids: list[UserId]
     delivery_status: str = "stub"
     delivery_detail: str = ""
+    read: bool = False
 
 
 @dataclass
@@ -782,6 +783,16 @@ class Store:
             add("service", svc.id, svc.title, f"{svc.kind} {svc.guest_name}")
         return hits
 
+    def set_stay_status(self, location_id: str, property_id: PropertyId, stay_status: StayStatus) -> Location:
+        loc = self.locations.get(LocationId(location_id))
+        if loc is None or loc.property_id != property_id:
+            raise KeyError(location_id)
+        if loc.kind != LocationKind.ROOM:
+            raise ValueError("stay status applies to rooms")
+        updated = replace(loc, stay_status=stay_status)
+        self.locations[updated.id] = updated
+        return updated
+
     def locations_for(self, property_id: PropertyId) -> list[Location]:
         return sorted(
             (loc for loc in self.locations.values() if loc.property_id == property_id),
@@ -1095,6 +1106,18 @@ class Store:
         job.status = JobOrderStatus.COMPLETE
         return job
 
+    def reassign_job(self, job_id: JobOrderId, property_id: PropertyId, *, assigned_to: UserId) -> JobOrder:
+        job = self.job_orders.get(job_id)
+        if job is None or job.property_id != property_id:
+            raise KeyError(job_id)
+        if job.status == JobOrderStatus.COMPLETE:
+            raise ValueError("job is complete")
+        assignee = self.get_user(assigned_to)
+        if assignee is None or property_id not in assignee.property_ids:
+            raise ValueError("assignee not on property")
+        job.assigned_to = UserId(assignee.id)
+        return job
+
     def complete_concierge(self, order_id: str, property_id: PropertyId) -> ConciergeOrder:
         order = self.concierge_orders.get(ConciergeOrderId(order_id))
         if order is None or order.property_id != property_id:
@@ -1115,6 +1138,13 @@ class Store:
             raise KeyError(item_id)
         item.status = LostFoundStatus.CLOSED
         return item
+
+    def mark_push_read(self, push_id: str, property_id: PropertyId) -> PushMessage:
+        for message in self.push_messages:
+            if message.id == push_id and message.property_id == property_id:
+                message.read = True
+                return message
+        raise KeyError(push_id)
 
     def register_device(
         self, *, device_id: str, user_id: UserId, property_id: PropertyId, platform: str
