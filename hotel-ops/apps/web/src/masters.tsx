@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
+import { panel, tdStyle, thStyle } from "./ui";
 import type { AuthSession } from "./auth";
 import {
   LocationRow,
@@ -9,12 +10,6 @@ import {
   fetchRoomStatuses,
   setRoomStatusActive,
 } from "./api";
-
-const panel: CSSProperties = {
-  padding: "1.25rem",
-  maxWidth: 1100,
-  margin: "0 auto",
-};
 
 export function LocationMaster({ session }: { session: AuthSession }) {
   const [rows, setRows] = useState<LocationRow[]>([]);
@@ -46,7 +41,7 @@ export function LocationMaster({ session }: { session: AuthSession }) {
           ? `${tree.location_count} locations · ${tree.buildings.length} buildings`
           : "Loading…"}
       </p>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <div style={{ overflow: "auto", maxHeight: "60vh", border: "1px solid rgba(242,247,245,0.15)" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
           <thead>
@@ -114,7 +109,7 @@ export function RoomStatusMaster({ session }: { session: AuthSession }) {
     <section style={panel}>
       <h2 style={{ marginTop: 0 }}>Room Status Master</h2>
       <p style={{ opacity: 0.8 }}>Nine codes per property. Inactive codes drop out of later selectors.</p>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
           <tr>
@@ -138,8 +133,8 @@ export function RoomStatusMaster({ session }: { session: AuthSession }) {
                   style={{
                     padding: "0.35rem 0.7rem",
                     border: "1px solid rgba(242,247,245,0.35)",
-                    background: row.active ? "#f2f7f5" : "transparent",
-                    color: row.active ? "#10241f" : "#f2f7f5",
+                    background: row.active ? "var(--color-primary)" : "var(--color-muted)",
+                    color: row.active ? "var(--color-on-primary)" : "var(--color-foreground)",
                     cursor: "pointer",
                     font: "inherit",
                   }}
@@ -155,16 +150,3 @@ export function RoomStatusMaster({ session }: { session: AuthSession }) {
   );
 }
 
-const thStyle: CSSProperties = {
-  textAlign: "left",
-  padding: "0.55rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.2)",
-  position: "sticky",
-  top: 0,
-  background: "#12332d",
-};
-
-const tdStyle: CSSProperties = {
-  padding: "0.45rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.08)",
-};

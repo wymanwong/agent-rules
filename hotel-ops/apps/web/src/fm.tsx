@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState, type CSSProperties } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { buttonStyle, inputStyle, panel, tdStyle, thStyle } from "./ui";
 import type { AuthSession } from "./auth";
 import {
   ConciergeOrder,
@@ -12,33 +13,6 @@ import {
   fetchMapOverlay,
   fetchPmDue,
 } from "./api";
-
-const panel: CSSProperties = { padding: "1.25rem", maxWidth: 1100, margin: "0 auto" };
-const buttonStyle: CSSProperties = {
-  padding: "0.45rem 0.75rem",
-  border: "1px solid rgba(242, 247, 245, 0.35)",
-  background: "#f2f7f5",
-  color: "#10241f",
-  font: "inherit",
-  cursor: "pointer",
-};
-const thStyle: CSSProperties = {
-  textAlign: "left",
-  padding: "0.55rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.2)",
-  background: "#16332d",
-};
-const tdStyle: CSSProperties = {
-  padding: "0.5rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.08)",
-};
-const inputStyle: CSSProperties = {
-  padding: "0.5rem 0.7rem",
-  border: "1px solid rgba(242,247,245,0.25)",
-  background: "rgba(255,255,255,0.06)",
-  color: "#f2f7f5",
-  font: "inherit",
-};
 
 export function FmScreen({ session }: { session: AuthSession }) {
   const [pm, setPm] = useState<PmOrder[]>([]);
@@ -62,7 +36,7 @@ export function FmScreen({ session }: { session: AuthSession }) {
     <section style={panel}>
       <h2 style={{ marginTop: 0 }}>FM / Engineering</h2>
       <p style={{ opacity: 0.8 }}>PM calendar — due items</p>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
         <thead>
           <tr>
@@ -144,7 +118,7 @@ export function ConciergeScreen({ session }: { session: AuthSession }) {
           Create baggage
         </button>
       </form>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <ul style={{ listStyle: "none", padding: 0 }}>
         {orders.map((o) => (
           <li key={o.id} style={{ padding: "0.45rem 0", borderBottom: "1px solid rgba(242,247,245,0.1)" }}>
@@ -197,7 +171,7 @@ export function MapScreen({ session }: { session: AuthSession }) {
           {overlay.counts.open_jobs} · MO {overlay.counts.open_maintenance_orders}
         </p>
       ) : null}
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <button type="button" style={buttonStyle} onClick={onDuty}>
         Duty log + incident
       </button>
@@ -211,7 +185,7 @@ export function MapScreen({ session }: { session: AuthSession }) {
           {overlay.cells.map((cell) => (
             <g key={cell.location_id}>
               <rect x={cell.x} y={cell.y} width={30} height={22} fill="#245b4e" stroke="rgba(242,247,245,0.35)" />
-              <text x={cell.x + 15} y={cell.y + 15} textAnchor="middle" fill="#f2f7f5" fontSize="9">
+              <text x={cell.x + 15} y={cell.y + 15} textAnchor="middle" fill="#ffffff" fontSize="9">
                 {cell.name.slice(-2)}
               </text>
             </g>

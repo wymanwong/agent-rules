@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState, type CSSProperties } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import {
   AuthSession,
   authenticate,
@@ -38,13 +38,50 @@ type View =
   | "messenger"
   | "archives";
 
-const shellStyle: CSSProperties = {
-  minHeight: "100vh",
-  margin: 0,
-  fontFamily: "'IBM Plex Sans', 'Segoe UI', sans-serif",
-  background: "linear-gradient(160deg, #0f1c1a 0%, #1a3a36 42%, #245b4e 100%)",
-  color: "#f2f7f5",
-};
+const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
+  {
+    label: "Cleaning",
+    items: [
+      ["home", "Home"],
+      ["orders", "Orders"],
+      ["create-co", "Create CO"],
+      ["status-console", "Console"],
+      ["room-indicator", "Indicator"],
+    ],
+  },
+  {
+    label: "Floor ops",
+    items: [
+      ["dnd-mur", "DND / MUR"],
+      ["jobs", "Jobs"],
+      ["lost-found", "Lost & Found"],
+      ["matrix", "Matrix"],
+    ],
+  },
+  {
+    label: "Property",
+    items: [
+      ["fm", "FM"],
+      ["concierge", "Concierge"],
+      ["map", "Map"],
+    ],
+  },
+  {
+    label: "Insight",
+    items: [
+      ["reports", "Reports"],
+      ["messenger", "Chat"],
+      ["archives", "Archives"],
+    ],
+  },
+  {
+    label: "Masters",
+    items: [
+      ["locations", "Locations"],
+      ["room-status", "Room status"],
+    ],
+  },
+];
 
 export function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
@@ -63,9 +100,11 @@ export function App() {
     let cancelled = false;
     fetchSession(session.token)
       .then((live) => {
-        if (!cancelled) setPropertyName(
-          session.properties.find((p) => p.id === session.property_id)?.name ?? live.property_name,
-        );
+        if (!cancelled) {
+          setPropertyName(
+            session.properties.find((p) => p.id === session.property_id)?.name ?? live.property_name,
+          );
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -108,50 +147,36 @@ export function App() {
 
   if (!session) {
     return (
-      <main style={{ ...shellStyle, display: "grid", placeItems: "center" }}>
-        <form
-          onSubmit={onLogin}
-          style={{
-            width: "min(420px, 92vw)",
-            display: "grid",
-            gap: "0.85rem",
-            padding: "1.5rem",
-            background: "rgba(8, 18, 16, 0.55)",
-            border: "1px solid rgba(242, 247, 245, 0.12)",
-          }}
-        >
-          <h1
-            style={{
-              fontFamily: "'IBM Plex Serif', Georgia, serif",
-              margin: 0,
-              fontSize: "2rem",
-            }}
-          >
-            HotelOps
-          </h1>
-          <p style={{ margin: 0, opacity: 0.75 }}>Sign in to a property</p>
-          <label style={{ display: "grid", gap: "0.35rem" }}>
+      <main className="ho-login">
+        <form className="ho-login-card" onSubmit={onLogin}>
+          <h1 className="ho-brand">HotelOps</h1>
+          <p className="ho-muted" style={{ color: "rgba(248,250,252,0.75)" }}>
+            Sign in to run today’s floor
+          </p>
+          <label>
             Email
             <input
+              className="ho-input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               type="email"
+              autoComplete="username"
               required
-              style={inputStyle}
             />
           </label>
-          <label style={{ display: "grid", gap: "0.35rem" }}>
+          <label>
             Password
             <input
+              className="ho-input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               type="password"
+              autoComplete="current-password"
               required
-              style={inputStyle}
             />
           </label>
-          {error ? <p style={{ margin: 0, color: "#ffb4a8" }}>{error}</p> : null}
-          <button type="submit" disabled={busy} style={buttonStyle}>
+          {error ? <p className="ho-error" style={{ color: "#fecaca" }}>{error}</p> : null}
+          <button className="ho-btn ho-btn-primary" type="submit" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
@@ -160,70 +185,43 @@ export function App() {
   }
 
   return (
-    <main style={shellStyle}>
-      <header
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "1rem",
-          padding: "1rem 1.25rem",
-          borderBottom: "1px solid rgba(242, 247, 245, 0.12)",
-          background: "rgba(8, 18, 16, 0.35)",
-        }}
-      >
-        <div>
-          <div style={{ fontFamily: "'IBM Plex Serif', Georgia, serif", fontSize: "1.35rem" }}>
-            HotelOps
-          </div>
-          <div style={{ opacity: 0.75, fontSize: "0.9rem" }}>
-            {session.user.display_name} · {session.user.role}
-          </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-          <nav style={{ display: "flex", gap: "0.4rem" }}>
-            {(
-              [
-                ["home", "Home"],
-                ["orders", "Orders"],
-                ["create-co", "Create CO"],
-                ["status-console", "Console"],
-                ["room-indicator", "Indicator"],
-                ["dnd-mur", "DND/MUR"],
-                ["jobs", "Jobs"],
-                ["lost-found", "L&F"],
-                ["matrix", "Matrix"],
-                ["fm", "FM"],
-                ["concierge", "Concierge"],
-                ["map", "Map"],
-                ["reports", "Reports"],
-                ["messenger", "Chat"],
-                ["archives", "Archives"],
-                ["locations", "Locations"],
-                ["room-status", "Room status"],
-              ] as const
-            ).map(([id, label]) => (
+    <div className="ho-app">
+      <aside className="ho-sidebar" aria-label="Primary">
+        <div className="ho-brand">HotelOps</div>
+        {NAV_GROUPS.map((group) => (
+          <div className="ho-nav-group" key={group.label}>
+            <div className="ho-nav-label">{group.label}</div>
+            {group.items.map(([id, label]) => (
               <button
                 key={id}
                 type="button"
+                className="ho-nav-btn"
+                aria-current={view === id ? "page" : undefined}
                 onClick={() => setView(id)}
-                style={{
-                  ...buttonStyle,
-                  background: view === id ? "#f2f7f5" : "transparent",
-                  color: view === id ? "#10241f" : "#f2f7f5",
-                }}
               >
                 {label}
               </button>
             ))}
-          </nav>
-          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          </div>
+        ))}
+      </aside>
+
+      <header className="ho-header">
+        <div>
+          <div style={{ fontWeight: 600 }}>{propertyName || "…"}</div>
+          <div className="ho-user-meta">
+            {session.user.display_name} · {session.user.role}
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+          <label className="ho-property">
             Property
             <select
+              className="ho-select"
+              style={{ minWidth: "12rem" }}
               value={session.property_id}
               disabled={busy}
               onChange={(e) => onSwitchProperty(e.target.value)}
-              style={{ ...inputStyle, minWidth: "12rem" }}
             >
               {session.properties.map((property) => (
                 <option key={property.id} value={property.id}>
@@ -234,7 +232,7 @@ export function App() {
           </label>
           <button
             type="button"
-            style={buttonStyle}
+            className="ho-btn ho-btn-ghost"
             onClick={() => {
               clearSession();
               setSession(null);
@@ -245,53 +243,36 @@ export function App() {
           </button>
         </div>
       </header>
-      {view === "home" ? (
-        <section style={{ display: "grid", placeItems: "center", minHeight: "70vh" }}>
-          <div style={{ textAlign: "center" }}>
-            <h1 style={{ fontFamily: "'IBM Plex Serif', Georgia, serif", fontSize: "2.5rem", margin: 0 }}>
-              {propertyName || "…"}
-            </h1>
-            <p style={{ opacity: 0.78 }}>Signed-in shell · run the daily cleaning loop</p>
-            {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
-          </div>
-        </section>
-      ) : null}
-      {view === "orders" ? <CleaningOrders session={session} /> : null}
-      {view === "create-co" ? (
-        <CreateCleaning session={session} onCreated={() => setView("orders")} />
-      ) : null}
-      {view === "status-console" ? <StatusConsole session={session} /> : null}
-      {view === "room-indicator" ? <RoomIndicator session={session} /> : null}
-      {view === "dnd-mur" ? <DndMurConsole session={session} /> : null}
-      {view === "jobs" ? <JobsAndPush session={session} /> : null}
-      {view === "lost-found" ? <LostFoundPanel session={session} /> : null}
-      {view === "matrix" ? <MatrixScreen session={session} /> : null}
-      {view === "fm" ? <FmScreen session={session} /> : null}
-      {view === "concierge" ? <ConciergeScreen session={session} /> : null}
-      {view === "map" ? <MapScreen session={session} /> : null}
-      {view === "reports" ? <ReportsScreen session={session} /> : null}
-      {view === "messenger" ? <MessengerScreen session={session} /> : null}
-      {view === "archives" ? <ArchivesScreen session={session} /> : null}
-      {view === "locations" ? <LocationMaster session={session} /> : null}
-      {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
-    </main>
+
+      <div className="ho-main">
+        {error ? <p className="ho-error">{error}</p> : null}
+        {view === "home" ? (
+          <section className="ho-home-hero">
+            <div>
+              <h1>{propertyName || "…"}</h1>
+              <p className="ho-muted">Signed-in shell · run the daily cleaning loop</p>
+            </div>
+          </section>
+        ) : null}
+        {view === "orders" ? <CleaningOrders session={session} /> : null}
+        {view === "create-co" ? (
+          <CreateCleaning session={session} onCreated={() => setView("orders")} />
+        ) : null}
+        {view === "status-console" ? <StatusConsole session={session} /> : null}
+        {view === "room-indicator" ? <RoomIndicator session={session} /> : null}
+        {view === "dnd-mur" ? <DndMurConsole session={session} /> : null}
+        {view === "jobs" ? <JobsAndPush session={session} /> : null}
+        {view === "lost-found" ? <LostFoundPanel session={session} /> : null}
+        {view === "matrix" ? <MatrixScreen session={session} /> : null}
+        {view === "fm" ? <FmScreen session={session} /> : null}
+        {view === "concierge" ? <ConciergeScreen session={session} /> : null}
+        {view === "map" ? <MapScreen session={session} /> : null}
+        {view === "reports" ? <ReportsScreen session={session} /> : null}
+        {view === "messenger" ? <MessengerScreen session={session} /> : null}
+        {view === "archives" ? <ArchivesScreen session={session} /> : null}
+        {view === "locations" ? <LocationMaster session={session} /> : null}
+        {view === "room-status" ? <RoomStatusMaster session={session} /> : null}
+      </div>
+    </div>
   );
 }
-
-const inputStyle: CSSProperties = {
-  padding: "0.55rem 0.7rem",
-  borderRadius: 0,
-  border: "1px solid rgba(242, 247, 245, 0.25)",
-  background: "rgba(255,255,255,0.06)",
-  color: "#f2f7f5",
-  font: "inherit",
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "0.6rem 0.9rem",
-  border: "1px solid rgba(242, 247, 245, 0.35)",
-  background: "#f2f7f5",
-  color: "#10241f",
-  font: "inherit",
-  cursor: "pointer",
-};

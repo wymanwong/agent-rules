@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useState, type CSSProperties } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { buttonStyle, panel, tdStyle, thStyle } from "./ui";
 import type { AuthSession } from "./auth";
 import {
   DndMurRow,
@@ -16,28 +17,6 @@ import {
   registerPushDevice,
   tickPush,
 } from "./api";
-
-const panel: CSSProperties = { padding: "1.25rem", maxWidth: 1100, margin: "0 auto" };
-const buttonStyle: CSSProperties = {
-  padding: "0.45rem 0.75rem",
-  border: "1px solid rgba(242, 247, 245, 0.35)",
-  background: "#f2f7f5",
-  color: "#10241f",
-  font: "inherit",
-  cursor: "pointer",
-};
-const thStyle: CSSProperties = {
-  textAlign: "left",
-  padding: "0.55rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.2)",
-  position: "sticky",
-  top: 0,
-  background: "#16332d",
-};
-const tdStyle: CSSProperties = {
-  padding: "0.5rem 0.65rem",
-  borderBottom: "1px solid rgba(242,247,245,0.08)",
-};
 
 type DndFilter = "all" | "active" | "dnd_exceeded" | "mur_exceeded";
 
@@ -78,15 +57,15 @@ export function DndMurConsole({ session }: { session: AuthSession }) {
             onClick={() => setFilter(id)}
             style={{
               ...buttonStyle,
-              background: filter === id ? "#f2f7f5" : "transparent",
-              color: filter === id ? "#10241f" : "#f2f7f5",
+              background: filter === id ? "var(--color-primary)" : "var(--color-muted)",
+              color: filter === id ? "var(--color-on-primary)" : "var(--color-foreground)",
             }}
           >
             {label}
           </button>
         ))}
       </div>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <div style={{ overflow: "auto", maxHeight: "60vh", border: "1px solid rgba(242,247,245,0.15)" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.92rem" }}>
           <thead>
@@ -191,8 +170,8 @@ export function JobsAndPush({ session }: { session: AuthSession }) {
           style={{
             padding: "0.5rem 0.7rem",
             border: "1px solid rgba(242,247,245,0.25)",
-            background: "rgba(255,255,255,0.06)",
-            color: "#f2f7f5",
+            background: "var(--color-card)",
+            color: "var(--color-foreground)",
             font: "inherit",
             minWidth: "14rem",
           }}
@@ -211,7 +190,7 @@ export function JobsAndPush({ session }: { session: AuthSession }) {
           Tick pending push
         </button>
       </form>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       {message ? <p style={{ color: "#b8f0c8" }}>{message}</p> : null}
       <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "1rem" }}>
         <div style={{ border: "1px solid rgba(242,247,245,0.15)", overflow: "auto", maxHeight: "50vh" }}>
@@ -317,8 +296,8 @@ export function LostFoundPanel({ session }: { session: AuthSession }) {
             flex: 1,
             padding: "0.5rem 0.7rem",
             border: "1px solid rgba(242,247,245,0.25)",
-            background: "rgba(255,255,255,0.06)",
-            color: "#f2f7f5",
+            background: "var(--color-card)",
+            color: "var(--color-foreground)",
             font: "inherit",
           }}
         />
@@ -326,7 +305,7 @@ export function LostFoundPanel({ session }: { session: AuthSession }) {
           Log item
         </button>
       </form>
-      {error ? <p style={{ color: "#ffb4a8" }}>{error}</p> : null}
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
       <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {items.map((item) => (
           <li
