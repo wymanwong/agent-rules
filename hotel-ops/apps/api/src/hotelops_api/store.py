@@ -189,6 +189,27 @@ class IncidentCase:
 
 
 @dataclass
+class SavedReport:
+    id: str
+    property_id: PropertyId
+    user_id: UserId
+    name: str
+    report_id: str
+    building_id: str | None
+    created_at: datetime
+
+
+@dataclass
+class ChatMessage:
+    id: str
+    property_id: PropertyId
+    user_id: UserId
+    display_name: str
+    body: str
+    created_at: datetime
+
+
+@dataclass
 class PushMessage:
     id: str
     property_id: PropertyId
@@ -276,6 +297,8 @@ class Store:
         self.sync_receipts: set[str] = set()
         self.matrix_patterns: dict[PropertyId, list[MatrixPattern]] = {}
         self.tasksheets: dict[tuple[PropertyId, date, UserId], Tasksheet] = {}
+        self.saved_reports: dict[str, SavedReport] = {}
+        self.chat_messages: list[ChatMessage] = []
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -287,6 +310,8 @@ class Store:
         self._cg_seq = 0
         self._duty_seq = 0
         self._inc_seq = 0
+        self._saved_report_seq = 0
+        self._chat_seq = 0
 
     def seed(self, password_hash: str) -> None:
         self.properties.clear()
@@ -312,6 +337,8 @@ class Store:
         self.sync_receipts.clear()
         self.matrix_patterns.clear()
         self.tasksheets.clear()
+        self.saved_reports.clear()
+        self.chat_messages.clear()
         self._co_seq = 0
         self._job_seq = 0
         self._lf_seq = 0
@@ -323,6 +350,8 @@ class Store:
         self._cg_seq = 0
         self._duty_seq = 0
         self._inc_seq = 0
+        self._saved_report_seq = 0
+        self._chat_seq = 0
 
         p1 = Property(id=PropertyId("prop-harbour"), name="Harbour Tower")
         p2 = Property(id=PropertyId("prop-garden"), name="Garden Wing")
@@ -1256,6 +1285,93 @@ class Store:
             },
             "cells": cells,
         }
+
+    def save_report(
+        self,
+        *,
+        property_id: PropertyId,
+        user_id: UserId,
+        name: str,
+        report_id: str,
+        building_id: str | None,
+    ) -> SavedReport:
+        self._saved_report_seq += 1
+        saved = SavedReport(
+            id=f"sr-{property_id}-{self._saved_report_seq}",
+            property_id=property_id,
+            user_id=user_id,
+            name=name,
+            report_id=report_id,
+            building_id=building_id,
+            created_at=datetime.now(UTC),
+        )
+        self.saved_reports[saved.id] = saved
+        return saved
+
+    def saved_reports_for(self, property_id: PropertyId, user_id: UserId) -> list[SavedReport]:
+        return sorted(
+            (
+                s
+                for s in self.saved_reports.values()
+                if s.property_id == property_id and s.user_id == user_id
+            ),
+            key=lambda s: s.created_at,
+            reverse=True,
+        )
+
+    def archives_for(self, property_id: PropertyId, *, work_date: date | None = None) -> list[dict]:
+        work_date = work_date or date.today()
+        items: list[dict] = []
+        for order in self.cleaning_orders.values():
+            if order.property_id != property_id:
+                continue
+            if order.status not in {CleaningOrderStatus.COMPLETE, CleaningOrderStatus.CANCELLED}:
+                continue
+            if order.created_at.date() != work_date:
+                continue
+            items.append(
+                {
+                    "kind": "cleaning_order",
+                    "id": order.id,
+                    "label": order.order_number,
+                    "status": order.status.value,
+                    "created_at": order.created_at.isoformat(),
+                }
+            )
+        for job in self.job_orders.values():
+            if job.property_id != property_id or job.status != JobOrderStatus.COMPLETE:
+                continue
+            if job.created_at.date() != work_date:
+                continue
+            items.append(
+                {
+                    "kind": "job_order",
+                    "id": job.id,
+                    "label": job.order_number,
+                    "status": job.status.value,
+                    "created_at": job.created_at.isoformat(),
+                }
+            )
+        return sorted(items, key=lambda i: i["created_at"], reverse=True)
+
+    def add_chat(
+        self, *, property_id: PropertyId, user_id: UserId, display_name: str, body: str
+    ) -> ChatMessage:
+        self._chat_seq += 1
+        msg = ChatMessage(
+            id=f"chat-{self._chat_seq}",
+            property_id=property_id,
+            user_id=user_id,
+            display_name=display_name,
+            body=body,
+            created_at=datetime.now(UTC),
+        )
+        self.chat_messages.append(msg)
+        return msg
+
+    def chat_for(self, property_id: PropertyId, *, limit: int = 100) -> list[ChatMessage]:
+        rows = [m for m in self.chat_messages if m.property_id == property_id]
+        return rows[-limit:]
 
 
 store = Store()
