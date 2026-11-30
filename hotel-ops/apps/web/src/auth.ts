@@ -20,9 +20,9 @@ export type AuthSession = {
   properties: Property[];
 };
 
-const STORAGE_KEY = "hotelops.session";
+import { apiBase } from "./config";
 
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
+const STORAGE_KEY = "hotelops.session";
 
 export function loadSession(): AuthSession | null {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -43,7 +43,7 @@ export function clearSession(): void {
 }
 
 export async function authenticate(email: string, password: string): Promise<AuthSession> {
-  const response = await fetch(`${API_BASE}/api/security/authenticate`, {
+  const response = await fetch(`${apiBase()}/api/security/authenticate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
@@ -57,7 +57,7 @@ export async function authenticate(email: string, password: string): Promise<Aut
 }
 
 export async function switchProperty(session: AuthSession, propertyId: string): Promise<AuthSession> {
-  const response = await fetch(`${API_BASE}/api/session/property/${propertyId}`, {
+  const response = await fetch(`${apiBase()}/api/session/property/${propertyId}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${session.token}` },
   });
@@ -70,7 +70,7 @@ export async function switchProperty(session: AuthSession, propertyId: string): 
 }
 
 export async function fetchSession(token: string): Promise<{ property_name: string; user: AuthUser }> {
-  const response = await fetch(`${API_BASE}/api/session`, {
+  const response = await fetch(`${apiBase()}/api/session`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {

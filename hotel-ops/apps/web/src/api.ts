@@ -1,6 +1,5 @@
 import type { AuthSession } from "./auth";
-
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
+import { apiBase } from "./config";
 
 export type LocationRow = {
   id: string;
@@ -31,7 +30,7 @@ export type LocationTree = {
 };
 
 async function authed(session: AuthSession, path: string, init?: RequestInit) {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${apiBase()}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",

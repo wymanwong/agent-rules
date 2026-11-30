@@ -1,7 +1,11 @@
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from hotelops_api.cleaning import router as cleaning_router
 from hotelops_api.daily_ops import router as daily_ops_router
@@ -32,6 +36,16 @@ from hotelops_api.security import (
 from hotelops_api.store import User, store
 
 
+def web_dist_dir() -> Path | None:
+    raw = os.environ.get("HOTELOPS_WEB_DIST", "").strip()
+    if raw:
+        path = Path(raw).expanduser().resolve()
+        return path if path.is_dir() else None
+    # hotelops_api → src → api → apps → web/dist
+    candidate = Path(__file__).resolve().parents[3] / "web" / "dist"
+    return candidate if candidate.is_dir() else None
+
+
 def _user_out(user: User) -> UserOut:
     return UserOut(
         id=user.id,
@@ -56,7 +70,7 @@ async def lifespan(_app: FastAPI):
         save_store(store)
 
 
-app = FastAPI(title="HotelOps API", version="0.9.0", lifespan=lifespan)
+app = FastAPI(title="HotelOps API", version="0.10.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8081", "http://localhost:8081"],
@@ -172,3 +186,22 @@ def switch_property(
 @app.get("/api/supervisor/ping")
 def supervisor_ping(_user: User = Depends(require_roles(Role.SUPERVISOR, Role.ADMIN))) -> dict[str, str]:
     return {"ok": "supervisor"}
+
+
+_WEB_DIST = web_dist_dir()
+if _WEB_DIST is not None:
+    assets = _WEB_DIST / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets), name="web-assets")
+
+    @app.get("/")
+    def web_index() -> FileResponse:
+        return FileResponse(_WEB_DIST / "index.html")
+
+    @app.get("/{full_path:path}")
+    def web_spa(full_path: str) -> FileResponse:
+        # API/WS routes are registered above; this is a last-resort SPA fallback.
+        target = (_WEB_DIST / full_path).resolve()
+        if full_path and target.is_file() and _WEB_DIST in target.parents:
+            return FileResponse(target)
+        return FileResponse(_WEB_DIST / "index.html")
