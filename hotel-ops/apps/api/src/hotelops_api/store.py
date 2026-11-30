@@ -8,13 +8,22 @@ from datetime import UTC, date, datetime, timedelta
 from hotelops_api.co_machine import transition as co_transition
 from hotelops_api.dnd import duration_minutes, is_exceeded
 from hotelops_api.matrix import Assignment, MatrixPattern, assign_rooms
+from hotelops_api.pm_schedule import is_due, next_due
 from hotelops_api.domain import (
     ROOM_STATUS_NAMES,
+    AssetId,
     BuildingId,
     CleaningOrderId,
     CleaningOrderStatus,
     CleaningServiceId,
+    ConciergeKind,
+    ConciergeOrderId,
+    ConciergeStatus,
+    DutyLogId,
     FloorId,
+    IncidentId,
+    IncidentStatus,
+    InventoryItemId,
     JobOrderId,
     JobOrderStatus,
     LocationId,
@@ -23,6 +32,7 @@ from hotelops_api.domain import (
     LostFoundStatus,
     MaintenanceOrderId,
     MaintenanceOrderStatus,
+    PmOrderId,
     PropertyId,
     Role,
     RoomStatusCode,
@@ -114,6 +124,68 @@ class MaintenanceOrder:
     photo_url: str | None
     created_at: datetime
     started_at: datetime | None = None
+    assigned_to: UserId | None = None
+
+
+@dataclass
+class Asset:
+    id: AssetId
+    property_id: PropertyId
+    name: str
+    location_id: LocationId | None
+    tag: str
+
+
+@dataclass
+class InventoryItem:
+    id: InventoryItemId
+    property_id: PropertyId
+    name: str
+    quantity: int
+    on_loan: int = 0
+
+
+@dataclass
+class PmOrder:
+    id: PmOrderId
+    property_id: PropertyId
+    asset_id: AssetId
+    title: str
+    interval_days: int
+    last_done: date | None
+    next_due: date
+
+
+@dataclass
+class ConciergeOrder:
+    id: ConciergeOrderId
+    property_id: PropertyId
+    kind: ConciergeKind
+    guest_name: str
+    description: str
+    status: ConciergeStatus
+    location_id: LocationId | None
+    created_at: datetime
+    order_number: str = ""
+
+
+@dataclass
+class DutyLogEntry:
+    id: DutyLogId
+    property_id: PropertyId
+    author_id: UserId
+    body: str
+    created_at: datetime
+
+
+@dataclass
+class IncidentCase:
+    id: IncidentId
+    property_id: PropertyId
+    title: str
+    status: IncidentStatus
+    created_at: datetime
+    notes: str = ""
 
 
 @dataclass
@@ -193,6 +265,12 @@ class Store:
         self.job_orders: dict[JobOrderId, JobOrder] = {}
         self.lost_found: dict[LostFoundId, LostFoundItem] = {}
         self.maintenance_orders: dict[MaintenanceOrderId, MaintenanceOrder] = {}
+        self.assets: dict[AssetId, Asset] = {}
+        self.inventory: dict[InventoryItemId, InventoryItem] = {}
+        self.pm_orders: dict[PmOrderId, PmOrder] = {}
+        self.concierge_orders: dict[ConciergeOrderId, ConciergeOrder] = {}
+        self.duty_logs: dict[DutyLogId, DutyLogEntry] = {}
+        self.incidents: dict[IncidentId, IncidentCase] = {}
         self.devices: dict[str, DeviceRegistration] = {}
         self.push_messages: list[PushMessage] = []
         self.sync_receipts: set[str] = set()
@@ -203,6 +281,12 @@ class Store:
         self._lf_seq = 0
         self._mo_seq = 0
         self._push_seq = 0
+        self._asset_seq = 0
+        self._inv_seq = 0
+        self._pm_seq = 0
+        self._cg_seq = 0
+        self._duty_seq = 0
+        self._inc_seq = 0
 
     def seed(self, password_hash: str) -> None:
         self.properties.clear()
@@ -217,6 +301,12 @@ class Store:
         self.job_orders.clear()
         self.lost_found.clear()
         self.maintenance_orders.clear()
+        self.assets.clear()
+        self.inventory.clear()
+        self.pm_orders.clear()
+        self.concierge_orders.clear()
+        self.duty_logs.clear()
+        self.incidents.clear()
         self.devices.clear()
         self.push_messages.clear()
         self.sync_receipts.clear()
@@ -227,6 +317,12 @@ class Store:
         self._lf_seq = 0
         self._mo_seq = 0
         self._push_seq = 0
+        self._asset_seq = 0
+        self._inv_seq = 0
+        self._pm_seq = 0
+        self._cg_seq = 0
+        self._duty_seq = 0
+        self._inc_seq = 0
 
         p1 = Property(id=PropertyId("prop-harbour"), name="Harbour Tower")
         p2 = Property(id=PropertyId("prop-garden"), name="Garden Wing")
@@ -260,6 +356,7 @@ class Store:
         self._seed_services(p2.id)
         self._seed_dnd_samples(p1.id)
         self._seed_matrix(p1.id)
+        self._seed_fm(p1.id)
 
     def _seed_room_statuses(self, property_id: PropertyId) -> None:
         for code, name in ROOM_STATUS_NAMES.items():
@@ -283,6 +380,43 @@ class Store:
                 preset=preset,
             )
             self.cleaning_services[service.id] = service
+
+    def _seed_fm(self, property_id: PropertyId) -> None:
+        loc = next(
+            (loc for loc in self.locations.values() if loc.property_id == property_id),
+            None,
+        )
+        self._asset_seq += 1
+        asset = Asset(
+            id=AssetId(f"asset-{property_id}-{self._asset_seq}"),
+            property_id=property_id,
+            name="AHU-1",
+            location_id=loc.id if loc else None,
+            tag="HVAC-01",
+        )
+        self.assets[asset.id] = asset
+        self._inv_seq += 1
+        item = InventoryItem(
+            id=InventoryItemId(f"inv-{property_id}-{self._inv_seq}"),
+            property_id=property_id,
+            name="Spare filter",
+            quantity=12,
+            on_loan=2,
+        )
+        self.inventory[item.id] = item
+        today = date.today()
+        due = next_due(today - timedelta(days=40), interval_days=30, today=today)
+        self._pm_seq += 1
+        pm = PmOrder(
+            id=PmOrderId(f"pm-{property_id}-{self._pm_seq}"),
+            property_id=property_id,
+            asset_id=asset.id,
+            title="AHU filter change",
+            interval_days=30,
+            last_done=today - timedelta(days=40),
+            next_due=due,
+        )
+        self.pm_orders[pm.id] = pm
 
     def _seed_matrix(self, property_id: PropertyId) -> None:
         # Tower A floors → attendant; Tower B floors fall through to round-robin.
@@ -928,6 +1062,199 @@ class Store:
             "pending_jobs": pending_jobs,
             "tasksheet_count": len(sheets),
             "assigned_rooms_today": assigned_rooms,
+        }
+
+    def maintenance_for(self, property_id: PropertyId) -> list[MaintenanceOrder]:
+        return sorted(
+            (o for o in self.maintenance_orders.values() if o.property_id == property_id),
+            key=lambda o: o.created_at,
+            reverse=True,
+        )
+
+    def assets_for(self, property_id: PropertyId) -> list[Asset]:
+        return [a for a in self.assets.values() if a.property_id == property_id]
+
+    def inventory_for(self, property_id: PropertyId) -> list[InventoryItem]:
+        return [i for i in self.inventory.values() if i.property_id == property_id]
+
+    def loan_inventory(self, item_id: InventoryItemId, property_id: PropertyId, qty: int) -> InventoryItem:
+        item = self.inventory.get(item_id)
+        if item is None or item.property_id != property_id:
+            raise KeyError(item_id)
+        available = item.quantity - item.on_loan
+        if qty < 1 or qty > available:
+            raise ValueError("insufficient quantity")
+        item.on_loan += qty
+        return item
+
+    def pm_orders_for(self, property_id: PropertyId, *, due_only: bool = False) -> list[PmOrder]:
+        today = date.today()
+        rows = [p for p in self.pm_orders.values() if p.property_id == property_id]
+        if due_only:
+            rows = [p for p in rows if is_due(p.next_due, today=today)]
+        return sorted(rows, key=lambda p: p.next_due)
+
+    def create_pm(
+        self,
+        *,
+        property_id: PropertyId,
+        asset_id: AssetId,
+        title: str,
+        interval_days: int,
+        last_done: date | None = None,
+    ) -> PmOrder:
+        asset = self.assets.get(asset_id)
+        if asset is None or asset.property_id != property_id:
+            raise ValueError("asset not in property")
+        today = date.today()
+        self._pm_seq += 1
+        pm = PmOrder(
+            id=PmOrderId(f"pm-{property_id}-{self._pm_seq}"),
+            property_id=property_id,
+            asset_id=asset_id,
+            title=title,
+            interval_days=interval_days,
+            last_done=last_done,
+            next_due=next_due(last_done, interval_days=interval_days, today=today),
+        )
+        self.pm_orders[pm.id] = pm
+        return pm
+
+    def create_concierge(
+        self,
+        *,
+        property_id: PropertyId,
+        kind: ConciergeKind,
+        guest_name: str,
+        description: str,
+        location_id: LocationId | None,
+    ) -> ConciergeOrder:
+        if location_id is not None:
+            loc = self.locations.get(location_id)
+            if loc is None or loc.property_id != property_id:
+                raise ValueError("location not in property")
+        self._cg_seq += 1
+        order = ConciergeOrder(
+            id=ConciergeOrderId(f"cg-{property_id}-{self._cg_seq}"),
+            property_id=property_id,
+            kind=kind,
+            guest_name=guest_name,
+            description=description,
+            status=ConciergeStatus.OPEN,
+            location_id=location_id,
+            created_at=datetime.now(UTC),
+            order_number=f"CG-{date.today().strftime('%Y%m%d')}-{self._cg_seq:04d}",
+        )
+        self.concierge_orders[order.id] = order
+        return order
+
+    def concierge_for(self, property_id: PropertyId) -> list[ConciergeOrder]:
+        return sorted(
+            (o for o in self.concierge_orders.values() if o.property_id == property_id),
+            key=lambda o: o.created_at,
+            reverse=True,
+        )
+
+    def add_duty_log(self, *, property_id: PropertyId, author_id: UserId, body: str) -> DutyLogEntry:
+        self._duty_seq += 1
+        entry = DutyLogEntry(
+            id=DutyLogId(f"duty-{property_id}-{self._duty_seq}"),
+            property_id=property_id,
+            author_id=author_id,
+            body=body,
+            created_at=datetime.now(UTC),
+        )
+        self.duty_logs[entry.id] = entry
+        return entry
+
+    def duty_logs_for(self, property_id: PropertyId) -> list[DutyLogEntry]:
+        return sorted(
+            (e for e in self.duty_logs.values() if e.property_id == property_id),
+            key=lambda e: e.created_at,
+            reverse=True,
+        )
+
+    def create_incident(self, *, property_id: PropertyId, title: str, notes: str = "") -> IncidentCase:
+        self._inc_seq += 1
+        case = IncidentCase(
+            id=IncidentId(f"inc-{property_id}-{self._inc_seq}"),
+            property_id=property_id,
+            title=title,
+            status=IncidentStatus.OPEN,
+            created_at=datetime.now(UTC),
+            notes=notes,
+        )
+        self.incidents[case.id] = case
+        return case
+
+    def incidents_for(self, property_id: PropertyId) -> list[IncidentCase]:
+        return sorted(
+            (c for c in self.incidents.values() if c.property_id == property_id),
+            key=lambda c: c.created_at,
+            reverse=True,
+        )
+
+    def map_overlay(self, property_id: PropertyId, floor_id: FloorId) -> dict:
+        floor = self.floors.get(floor_id)
+        if floor is None or floor.property_id != property_id:
+            raise KeyError(floor_id)
+        rooms = [
+            loc
+            for loc in self.locations.values()
+            if loc.property_id == property_id and loc.floor_id == floor_id and loc.kind == LocationKind.ROOM
+        ]
+        room_ids = {loc.id for loc in rooms}
+        open_co = 0
+        for order in self.cleaning_orders.values():
+            if order.property_id != property_id:
+                continue
+            if order.status not in {
+                CleaningOrderStatus.OPEN,
+                CleaningOrderStatus.IN_PROGRESS,
+                CleaningOrderStatus.PAUSED,
+            }:
+                continue
+            if any(lid in room_ids for lid in order.location_ids):
+                open_co += 1
+        open_jobs = sum(
+            1
+            for j in self.job_orders.values()
+            if j.property_id == property_id
+            and j.location_id in room_ids
+            and j.status != JobOrderStatus.COMPLETE
+        )
+        open_mo = sum(
+            1
+            for m in self.maintenance_orders.values()
+            if m.property_id == property_id
+            and m.location_id in room_ids
+            and m.status != MaintenanceOrderStatus.COMPLETE
+        )
+        # Simple SVG grid positions for rooms on the floor
+        cells = []
+        for idx, loc in enumerate(sorted(rooms, key=lambda r: r.name)):
+            col = idx % 10
+            row = idx // 10
+            cells.append(
+                {
+                    "location_id": loc.id,
+                    "name": loc.name,
+                    "x": 20 + col * 36,
+                    "y": 20 + row * 28,
+                    "room_status_code": loc.room_status_code.value if loc.room_status_code else None,
+                }
+            )
+        return {
+            "floor_id": floor.id,
+            "floor_name": floor.name,
+            "building_name": self.buildings[floor.building_id].name,
+            "counts": {
+                "rooms": len(rooms),
+                "open_cleaning_orders": open_co,
+                "open_jobs": open_jobs,
+                "open_maintenance_orders": open_mo,
+            },
+            "cells": cells,
         }
 
 

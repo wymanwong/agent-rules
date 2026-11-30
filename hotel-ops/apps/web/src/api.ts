@@ -299,3 +299,72 @@ export function fetchTasksheets(session: AuthSession): Promise<Tasksheet[]> {
 export function fetchDashboardWidgets(session: AuthSession): Promise<DashboardWidgets> {
   return authed(session, "/api/dashboard/widgets") as Promise<DashboardWidgets>;
 }
+
+export type PmOrder = {
+  id: string;
+  asset_name: string;
+  title: string;
+  next_due: string;
+  due: boolean;
+};
+
+export type ConciergeOrder = {
+  id: string;
+  order_number: string;
+  kind: string;
+  guest_name: string;
+  description: string;
+  status: string;
+};
+
+export type MapOverlay = {
+  floor_id: string;
+  floor_name: string;
+  building_name: string;
+  counts: {
+    rooms: number;
+    open_cleaning_orders: number;
+    open_jobs: number;
+    open_maintenance_orders: number;
+  };
+  cells: Array<{ location_id: string; name: string; x: number; y: number; room_status_code: string | null }>;
+};
+
+export function fetchPmDue(session: AuthSession): Promise<PmOrder[]> {
+  return authed(session, "/api/fm/pm?due_only=true") as Promise<PmOrder[]>;
+}
+
+export function fetchConcierge(session: AuthSession): Promise<ConciergeOrder[]> {
+  return authed(session, "/api/concierge/orders") as Promise<ConciergeOrder[]>;
+}
+
+export function createConcierge(
+  session: AuthSession,
+  body: { kind: string; guest_name: string; description: string },
+): Promise<ConciergeOrder> {
+  return authed(session, "/api/concierge/orders", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }) as Promise<ConciergeOrder>;
+}
+
+export function fetchMapOverlay(session: AuthSession, floorId: string): Promise<MapOverlay> {
+  return authed(session, `/api/map/overlay?floor_id=${encodeURIComponent(floorId)}`) as Promise<MapOverlay>;
+}
+
+export function createDutyLog(session: AuthSession, body: string): Promise<unknown> {
+  return authed(session, "/api/duty/log", {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+}
+
+export function createIncident(
+  session: AuthSession,
+  title: string,
+): Promise<{ id: string; title: string; status: string }> {
+  return authed(session, "/api/duty/incidents", {
+    method: "POST",
+    body: JSON.stringify({ title }),
+  }) as Promise<{ id: string; title: string; status: string }>;
+}
