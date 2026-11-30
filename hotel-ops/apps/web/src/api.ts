@@ -260,6 +260,12 @@ export function claimLostFound(session: AuthSession, itemId: string): Promise<Lo
   }) as Promise<LostFound>;
 }
 
+export function closeLostFound(session: AuthSession, itemId: string): Promise<LostFound> {
+  return authed(session, `/api/lost-found/${encodeURIComponent(itemId)}/close`, {
+    method: "POST",
+  }) as Promise<LostFound>;
+}
+
 export function completeConcierge(session: AuthSession, orderId: string): Promise<ConciergeOrder> {
   return authed(session, `/api/concierge/orders/${encodeURIComponent(orderId)}/complete`, {
     method: "POST",
@@ -436,6 +442,15 @@ export function closeIncident(
   }) as Promise<{ id: string; title: string; status: string }>;
 }
 
+export function investigateIncident(
+  session: AuthSession,
+  incidentId: string,
+): Promise<{ id: string; title: string; status: string }> {
+  return authed(session, `/api/duty/incidents/${encodeURIComponent(incidentId)}/investigate`, {
+    method: "POST",
+  }) as Promise<{ id: string; title: string; status: string }>;
+}
+
 export type MaintenanceOrder = {
   id: string;
   location_id: string;
@@ -512,6 +527,17 @@ export function loanInventory(
   quantity: number,
 ): Promise<InventoryRow> {
   return authed(session, `/api/fm/inventory/${itemId}/loan`, {
+    method: "POST",
+    body: JSON.stringify({ quantity }),
+  }) as Promise<InventoryRow>;
+}
+
+export function returnInventory(
+  session: AuthSession,
+  itemId: string,
+  quantity: number,
+): Promise<InventoryRow> {
+  return authed(session, `/api/fm/inventory/${encodeURIComponent(itemId)}/return`, {
     method: "POST",
     body: JSON.stringify({ quantity }),
   }) as Promise<InventoryRow>;

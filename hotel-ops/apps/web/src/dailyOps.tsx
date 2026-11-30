@@ -7,6 +7,7 @@ import {
   LostFound,
   PushMessage,
   claimLostFound,
+  closeLostFound,
   completeJob,
   createJob,
   createLostFound,
@@ -272,6 +273,7 @@ export function JobsAndPush({ session }: { session: AuthSession }) {
                 <div style={{ fontWeight: 600 }}>{msg.title}</div>
                 <div style={{ opacity: 0.75, fontSize: "0.85rem" }}>
                   {msg.kind} · {msg.body}
+                  {msg.delivery_status ? ` · ${msg.delivery_status}` : ""}
                 </div>
               </div>
             ))}
@@ -351,18 +353,32 @@ export function LostFoundPanel({ session }: { session: AuthSession }) {
             <span>
               {item.description} · {item.status}
             </span>
-            {item.status === "OPEN" ? (
-              <button
-                type="button"
-                style={buttonStyle}
-                onClick={async () => {
-                  const next = await claimLostFound(session, item.id);
-                  setItems((prev) => prev.map((row) => (row.id === next.id ? next : row)));
-                }}
-              >
-                Claim
-              </button>
-            ) : null}
+            <span style={{ display: "flex", gap: "0.3rem" }}>
+              {item.status === "OPEN" ? (
+                <button
+                  type="button"
+                  style={buttonStyle}
+                  onClick={async () => {
+                    const next = await claimLostFound(session, item.id);
+                    setItems((prev) => prev.map((row) => (row.id === next.id ? next : row)));
+                  }}
+                >
+                  Claim
+                </button>
+              ) : null}
+              {item.status !== "CLOSED" ? (
+                <button
+                  type="button"
+                  style={buttonStyle}
+                  onClick={async () => {
+                    const next = await closeLostFound(session, item.id);
+                    setItems((prev) => prev.map((row) => (row.id === next.id ? next : row)));
+                  }}
+                >
+                  Close
+                </button>
+              ) : null}
+            </span>
           </li>
         ))}
       </ul>

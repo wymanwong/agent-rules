@@ -31,6 +31,7 @@ import {
   fetchPmCalendar,
   fetchPmDue,
   loanInventory,
+  returnInventory,
   startMaintenanceOrder,
 } from "./api";
 
@@ -357,22 +358,40 @@ export function FmScreen({ session }: { session: AuthSession }) {
                 <td style={tdStyle}>{row.on_loan}</td>
                 <td style={tdStyle}>{row.available}</td>
                 <td style={tdStyle}>
-                  <button
-                    type="button"
-                    style={buttonStyle}
-                    disabled={row.available < 1}
-                    onClick={async () => {
-                      setError(null);
-                      try {
-                        await loanInventory(session, row.id, 1);
-                        await reload();
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : "Loan failed");
-                      }
-                    }}
-                  >
-                    Loan 1
-                  </button>
+                  <span style={{ display: "flex", gap: "0.3rem" }}>
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      disabled={row.available < 1}
+                      onClick={async () => {
+                        setError(null);
+                        try {
+                          await loanInventory(session, row.id, 1);
+                          await reload();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Loan failed");
+                        }
+                      }}
+                    >
+                      Loan 1
+                    </button>
+                    <button
+                      type="button"
+                      style={buttonStyle}
+                      disabled={row.on_loan < 1}
+                      onClick={async () => {
+                        setError(null);
+                        try {
+                          await returnInventory(session, row.id, 1);
+                          await reload();
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Return failed");
+                        }
+                      }}
+                    >
+                      Return 1
+                    </button>
+                  </span>
                 </td>
               </tr>
             ))}

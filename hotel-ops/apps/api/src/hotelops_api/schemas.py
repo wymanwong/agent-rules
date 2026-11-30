@@ -48,6 +48,13 @@ class StaffMemberOut(BaseModel):
     role: Role
 
 
+class StaffCreate(BaseModel):
+    email: EmailStr
+    display_name: str = Field(min_length=1, max_length=80)
+    role: Role
+    password: str = Field(min_length=6, max_length=80)
+
+
 class EscalateRequest(BaseModel):
     note: str = Field(min_length=1, max_length=400)
 

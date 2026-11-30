@@ -651,6 +651,37 @@ class Store:
             key=lambda u: (u.role.value, u.display_name),
         )
 
+    def create_staff(
+        self,
+        *,
+        property_id: PropertyId,
+        email: str,
+        display_name: str,
+        role: Role,
+        password_hash: str,
+    ) -> User:
+        key = email.strip().lower()
+        if key in self.users_by_email:
+            raise ValueError("email already exists")
+        if role not in {Role.ATTENDANT, Role.INSPECTOR, Role.SUPERVISOR, Role.ADMIN}:
+            raise ValueError("invalid role")
+        slug = "".join(ch for ch in key.split("@")[0] if ch.isalnum()) or "user"
+        user_id = UserId(f"user-{slug}")
+        n = 2
+        while any(u.id == user_id for u in self.users_by_email.values()):
+            user_id = UserId(f"user-{slug}-{n}")
+            n += 1
+        user = User(
+            id=user_id,
+            email=key,
+            display_name=display_name.strip() or slug,
+            role=role,
+            password_hash=password_hash,
+            property_ids=(property_id,),
+        )
+        self.users_by_email[key] = user
+        return user
+
     def property_settings(self, property_id: PropertyId) -> Property:
         prop = self.properties.get(property_id)
         if prop is None:
@@ -1023,6 +1054,13 @@ class Store:
         if item is None or item.property_id != property_id:
             raise KeyError(item_id)
         item.status = LostFoundStatus.CLAIMED
+        return item
+
+    def close_lost_found(self, item_id: str, property_id: PropertyId) -> LostFoundItem:
+        item = self.lost_found.get(LostFoundId(item_id))
+        if item is None or item.property_id != property_id:
+            raise KeyError(item_id)
+        item.status = LostFoundStatus.CLOSED
         return item
 
     def register_device(
@@ -1462,6 +1500,15 @@ class Store:
         item.on_loan += qty
         return item
 
+    def return_inventory(self, item_id: InventoryItemId, property_id: PropertyId, qty: int) -> InventoryItem:
+        item = self.inventory.get(item_id)
+        if item is None or item.property_id != property_id:
+            raise KeyError(item_id)
+        if qty < 1 or qty > item.on_loan:
+            raise ValueError("nothing to return")
+        item.on_loan -= qty
+        return item
+
     def pm_orders_for(self, property_id: PropertyId, *, due_only: bool = False) -> list[PmOrder]:
         today = date.today()
         rows = [p for p in self.pm_orders.values() if p.property_id == property_id]
@@ -1526,10 +1573,17 @@ class Store:
         return {"year": year, "month": month, "days": by_day}
 
     def close_incident(self, incident_id: str, property_id: PropertyId) -> IncidentCase:
+        return self.set_incident_status(incident_id, property_id, IncidentStatus.CLOSED)
+
+    def set_incident_status(
+        self, incident_id: str, property_id: PropertyId, next_status: IncidentStatus
+    ) -> IncidentCase:
         case = self.incidents.get(IncidentId(incident_id))
         if case is None or case.property_id != property_id:
             raise KeyError(incident_id)
-        case.status = IncidentStatus.CLOSED
+        if case.status == IncidentStatus.CLOSED and next_status != IncidentStatus.CLOSED:
+            raise ValueError("incident already closed")
+        case.status = next_status
         return case
 
     def cleaning_dashboard(self, property_id: PropertyId, *, work_date: date | None = None) -> dict:
