@@ -1,9 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import type { AuthSession } from "./auth";
 import {
+  CleaningDashboard,
   DashboardWidgets,
+  closeIncident,
   createIncident,
   createDutyLog,
+  fetchCleaningDashboard,
   fetchCleaningOrders,
   fetchDashboardWidgets,
   fetchDutyLogs,
@@ -197,8 +200,8 @@ export function IncidentsScreen({ session }: { session: AuthSession }) {
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
           <tr>
-            {["Title", "Status", "Created"].map((h) => (
-              <th key={h} style={thStyle}>
+            {["Title", "Status", "Created", ""].map((h) => (
+              <th key={h || "a"} style={thStyle}>
                 {h}
               </th>
             ))}
@@ -210,10 +213,80 @@ export function IncidentsScreen({ session }: { session: AuthSession }) {
               <td style={tdStyle}>{row.title}</td>
               <td style={tdStyle}>{row.status}</td>
               <td style={tdStyle}>{row.created_at.slice(0, 19)}</td>
+              <td style={tdStyle}>
+                {row.status !== "CLOSED" ? (
+                  <button
+                    type="button"
+                    style={buttonStyle}
+                    onClick={async () => {
+                      await closeIncident(session, row.id);
+                      await reload();
+                    }}
+                  >
+                    Close
+                  </button>
+                ) : null}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+export function CleaningDashboardScreen({ session }: { session: AuthSession }) {
+  const [data, setData] = useState<CleaningDashboard | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCleaningDashboard(session)
+      .then((payload) => {
+        if (!cancelled) setData(payload);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load cleaning dashboard");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  return (
+    <section style={panel}>
+      <h2 style={{ marginTop: 0 }}>Cleaning dashboard</h2>
+      <p className="ho-muted">Today’s CO pulse by status</p>
+      {error ? <p style={{ color: "var(--color-destructive)" }}>{error}</p> : null}
+      {data ? (
+        <>
+          <div className="ho-toolbar" style={{ marginTop: "0.75rem" }}>
+            <span>Open {data.open_total}</span>
+            <span>Completed {data.completed}</span>
+            <span>DND exceeded {data.dnd_active}</span>
+            <span>{data.work_date}</span>
+          </div>
+          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: "0.75rem" }}>
+            <thead>
+              <tr>
+                {["Status", "Count"].map((h) => (
+                  <th key={h} style={thStyle}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(data.by_status).map(([status, count]) => (
+                <tr key={status}>
+                  <td style={tdStyle}>{status}</td>
+                  <td style={tdStyle}>{count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : null}
     </section>
   );
 }

@@ -19,6 +19,7 @@ import { ConciergeScreen, FmScreen, MapScreen } from "./fm";
 import { MatrixScreen } from "./matrix";
 import { ArchivesScreen, MessengerScreen, ReportsScreen } from "./reporting";
 import {
+  CleaningDashboardScreen,
   DutyScreen,
   GuestServicesScreen,
   HomeDashboard,
@@ -34,6 +35,7 @@ type View =
   | "create-co"
   | "status-console"
   | "room-indicator"
+  | "cleaning-dash"
   | "checklist"
   | "dnd-mur"
   | "jobs"
@@ -63,6 +65,7 @@ const NAV_GROUPS: Array<{ label: string; items: Array<[View, string]> }> = [
       ["create-co", "Create CO"],
       ["status-console", "Console"],
       ["room-indicator", "Indicator"],
+      ["cleaning-dash", "Dashboard"],
       ["checklist", "Checklist"],
     ],
   },
@@ -289,6 +292,7 @@ export function App() {
         ) : null}
         {view === "status-console" ? <StatusConsole session={session} /> : null}
         {view === "room-indicator" ? <RoomIndicator session={session} /> : null}
+        {view === "cleaning-dash" ? <CleaningDashboardScreen session={session} /> : null}
         {view === "checklist" ? <InspectionChecklistScreen session={session} /> : null}
         {view === "dnd-mur" ? <DndMurConsole session={session} /> : null}
         {view === "jobs" ? <JobsAndPush session={session} /> : null}

@@ -340,6 +340,26 @@ class PmOrderCreate(BaseModel):
     interval_days: int = Field(ge=1, le=365)
 
 
+class PmCalendarDayItem(BaseModel):
+    id: str
+    title: str
+    asset_name: str
+
+
+class PmCalendarOut(BaseModel):
+    year: int
+    month: int
+    days: dict[str, list[PmCalendarDayItem]]
+
+
+class CleaningDashboardOut(BaseModel):
+    work_date: str
+    by_status: dict[str, int]
+    open_total: int
+    completed: int
+    dnd_active: int
+
+
 class MeterReadingCreate(BaseModel):
     meter_name: str = Field(min_length=1, max_length=80)
     reading: float

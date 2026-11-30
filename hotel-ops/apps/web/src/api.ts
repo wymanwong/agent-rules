@@ -335,12 +335,67 @@ export type MapOverlay = {
   cells: Array<{ location_id: string; name: string; x: number; y: number; room_status_code: string | null }>;
 };
 
+export type PmCalendar = {
+  year: number;
+  month: number;
+  days: Record<string, Array<{ id: string; title: string; asset_name: string }>>;
+};
+
+export type CleaningDashboard = {
+  work_date: string;
+  by_status: Record<string, number>;
+  open_total: number;
+  completed: number;
+  dnd_active: number;
+};
+
 export function fetchPmDue(session: AuthSession): Promise<PmOrder[]> {
   return authed(session, "/api/fm/pm?due_only=true") as Promise<PmOrder[]>;
 }
 
 export function fetchPmAll(session: AuthSession): Promise<PmOrder[]> {
   return authed(session, "/api/fm/pm") as Promise<PmOrder[]>;
+}
+
+export function createPmOrder(
+  session: AuthSession,
+  body: { asset_id: string; title: string; interval_days: number },
+): Promise<PmOrder> {
+  return authed(session, "/api/fm/pm", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }) as Promise<PmOrder>;
+}
+
+export function completePmOrder(session: AuthSession, pmId: string): Promise<PmOrder> {
+  return authed(session, `/api/fm/pm/${encodeURIComponent(pmId)}/complete`, {
+    method: "POST",
+  }) as Promise<PmOrder>;
+}
+
+export function fetchPmCalendar(
+  session: AuthSession,
+  year?: number,
+  month?: number,
+): Promise<PmCalendar> {
+  const params = new URLSearchParams();
+  if (year != null) params.set("year", String(year));
+  if (month != null) params.set("month", String(month));
+  const q = params.toString();
+  return authed(session, `/api/fm/pm/calendar${q ? `?${q}` : ""}`) as Promise<PmCalendar>;
+}
+
+export function fetchCleaningDashboard(session: AuthSession): Promise<CleaningDashboard> {
+  return authed(session, "/api/dashboard/cleaning") as Promise<CleaningDashboard>;
+}
+
+export function closeIncident(
+  session: AuthSession,
+  incidentId: string,
+): Promise<{ id: string; title: string; status: string }> {
+  return authed(session, `/api/duty/incidents/${encodeURIComponent(incidentId)}/close`, {
+    method: "POST",
+  }) as Promise<{ id: string; title: string; status: string }>;
 }
 
 export type MaintenanceOrder = {
