@@ -7,6 +7,7 @@ from hotelops_api.cleaning import router as cleaning_router
 from hotelops_api.daily_ops import router as daily_ops_router
 from hotelops_api.domain import PropertyId, Role
 from hotelops_api.locations import router as locations_router
+from hotelops_api.tasksheet import router as tasksheet_router
 from hotelops_api.schemas import (
     AuthenticateRequest,
     AuthenticateResponse,
@@ -47,7 +48,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="HotelOps API", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="HotelOps API", version="0.6.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:8081", "http://localhost:8081"],
@@ -58,6 +59,7 @@ app.add_middleware(
 app.include_router(locations_router)
 app.include_router(cleaning_router)
 app.include_router(daily_ops_router)
+app.include_router(tasksheet_router)
 
 
 @app.get("/health")
