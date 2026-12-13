@@ -1,0 +1,20 @@
+# Batch Rewrite
+
+Rewrite many text items under one shared tone, length, and format policy.
+
+## Usage:
+`/batch-rewrite [style rules + numbered source items]`
+
+## Alias:
+批次改寫 · see `prompt-templates/05_批次改寫.md`
+
+## Process:
+1. Lock one style spec (tone, audience, length, must-keep facts, bans)
+2. Rewrite each item independently (do not merge unless asked)
+3. Preserve names, links, and code unless rules require translation
+4. Mark inventable gaps with［待補］
+5. Output `## 套用規格`, numbered `## 改寫結果`, then `## 未改動／待補`
+
+## Notes:
+- Default language: Traditional Chinese unless a target language is set
+- Do not invent promises, numbers, or dates

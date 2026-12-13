@@ -1,0 +1,19 @@
+# Knowledge Extract
+
+Distill long text, notes, meetings, or docs into reusable knowledge cards.
+
+## Usage:
+`/knowledge-extract [material or focus question]`
+
+## Alias:
+知識提煉 · see `prompt-templates/01_知識提煉.md`
+
+## Process:
+1. Load source material from arguments, paste, or `@file` references
+2. Use only evidence present in the material; mark gaps as「材料未涵蓋」
+3. Separate [事實] from [推論]
+4. Output Traditional Chinese Markdown with: 一句摘要, 核心要點, 可執行清單, 關鍵術語, 未知與待補, 建議存放標籤
+
+## Notes:
+- Prefer actionable insights, decisions, numbers, and constraints over fluff
+- Do not invent facts from general knowledge

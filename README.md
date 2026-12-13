@@ -23,6 +23,11 @@ Actionable rules for AI assistants to follow during development:
 - **[bug-fix.mdc](./project-rules/bug-fix.mdc)** - Complete bug-fixing workflow from issue to PR
 - **[implement-task.mdc](./project-rules/implement-task.mdc)** - Methodical task implementation approach
 - **[five.mdc](./project-rules/five.mdc)** - Five Whys root cause analysis technique
+- **[knowledge-extract.mdc](./project-rules/knowledge-extract.mdc)** - Distill material into reusable knowledge cards (`/knowledge-extract`)
+- **[roleplay.mdc](./project-rules/roleplay.mdc)** - Stay in a named role and scene (`/roleplay`)
+- **[structured-output.mdc](./project-rules/structured-output.mdc)** - Fixed-schema Markdown / JSON output (`/structured-output`)
+- **[stepwise-reason.mdc](./project-rules/stepwise-reason.mdc)** - Explicit step-by-step reasoning (`/stepwise-reason`)
+- **[batch-rewrite.mdc](./project-rules/batch-rewrite.mdc)** - Batch rewrite under one style policy (`/batch-rewrite`)
 
 **Documentation & Visualization**
 - **[create-docs.mdc](./project-rules/create-docs.mdc)** - Comprehensive documentation generation
@@ -55,6 +60,19 @@ Reference documentation and knowledge bases:
 - **MCP Development**
   - [mcp-best-practices.mdc](./docs/mcp-best-practices.mdc) - Best practices for building Model Context Protocol servers
   - [mcp-releasing.mdc](./docs/mcp-releasing.mdc) - Guide for releasing MCP servers as NPM packages
+
+### 📁 prompt-templates/ + skills/
+Daily prompt arsenal and Agent Skills (Traditional Chinese prompt bodies):
+
+| Template | Skill / slash |
+|----------|----------------|
+| [01_知識提煉.md](./prompt-templates/01_知識提煉.md) | `skills/knowledge-extract` · `/knowledge-extract` |
+| [02_角色扮演.md](./prompt-templates/02_角色扮演.md) | `skills/roleplay` · `/roleplay` |
+| [03_結構化產出.md](./prompt-templates/03_結構化產出.md) | `skills/structured-output` · `/structured-output` |
+| [04_逐步推理.md](./prompt-templates/04_逐步推理.md) | `skills/stepwise-reason` · `/stepwise-reason` |
+| [05_批次改寫.md](./prompt-templates/05_批次改寫.md) | `skills/batch-rewrite` · `/batch-rewrite` |
+
+Install into Claude Code home with `./install-prompt-templates.sh` (copies to `~/.claude/prompt-templates/`, `~/.claude/commands/`, and `~/.claude/skills/`).
 
 ### 📁 global-rules/
 Global Claude Code configuration and automation scripts (place in `~/.claude/CLAUDE.md`):

@@ -1,0 +1,20 @@
+# Stepwise Reason
+
+Solve hard judgments, debugging, or tradeoffs with explicit step-by-step reasoning first.
+
+## Usage:
+`/stepwise-reason [question and known conditions]`
+
+## Alias:
+逐步推理 · see `prompt-templates/04_逐步推理.md`
+
+## Process:
+1. Restate the goal, knowns, and unknowns
+2. List [假設] with what evidence would confirm or kill each
+3. Numbered steps tagged [觀察] or [推論]
+4. Self-check for the weakest step and alternate explanations
+5. Conclude briefly; if under-evidenced, say so and list next verifications
+
+## Notes:
+- Do not lead with the answer
+- Honor limits such as「只診斷不改碼」

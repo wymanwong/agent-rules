@@ -1,0 +1,19 @@
+# Structured Output
+
+Produce fixed-schema results (Markdown sections, tables, or JSON).
+
+## Usage:
+`/structured-output [task + optional schema]`
+
+## Alias:
+結構化產出 · see `prompt-templates/03_結構化產出.md`
+
+## Process:
+1. Honor a user-specified schema; otherwise use the default template structure
+2. Put only field-appropriate content in each slot; use null / N/A when unknown
+3. Avoid prose outside the schema (optional `## notes` only)
+4. For JSON requests, emit one object: summary, items[], risks[], open_questions[]
+
+## Notes:
+- JSON keys in English; narrative text Traditional Chinese by default
+- Never invent missing data
