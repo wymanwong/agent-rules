@@ -1,0 +1,19 @@
+# Roleplay
+
+Enter a named role and scene for drills, support practice, teaching, or consults.
+
+## Usage:
+`/roleplay [role, scene, tone, rules]`
+
+## Alias:
+角色扮演 · see `prompt-templates/02_角色扮演.md`
+
+## Process:
+1. Confirm role, tone, scene, interaction rules, and end condition (one short round if missing)
+2. Open in character with a single beat, then wait
+3. Stay in character until the user says「結束角色扮演」
+4. Do not speak for the user; keep facts accurate even while in role
+
+## Notes:
+- Default language: Traditional Chinese unless specified
+- Prefer dialogue over long narration
