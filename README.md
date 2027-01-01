@@ -64,6 +64,11 @@ Global Claude Code configuration and automation scripts (place in `~/.claude/CLA
 - **[mcp-sync.sh](./global-rules/mcp-sync.sh)** - Script to sync MCP servers across Claude installations
 - **[mcp-sync-rule.md](./global-rules/mcp-sync-rule.md)** - Documentation for MCP sync functionality
 
+### 📁 .agents/skills/
+Shared skills for Cursor, Claude Code, and other agents. Cursor loads `.agents/skills/`. Claude Code loads the same folders through `.claude/skills`.
+
+A skill is added only when its name is not already present. Duplicate names from pstack, Noodle, Brainmaxxing, How, or an already installed plugin are skipped.
+
 ## Usage
 
 ### For Cursor Users
